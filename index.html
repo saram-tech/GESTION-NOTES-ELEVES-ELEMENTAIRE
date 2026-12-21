@@ -60,7 +60,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="1.5.1";
+const APP_VERSION="1.5.3";
 const APP_BUILD="21/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -195,8 +195,12 @@ function oPW(html,land=false){
   f.contentDocument.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4 ${land?"landscape":"portrait"};margin:10mm 12mm;}${BPS}.cb{position:fixed;top:8px;right:8px;background:#c00;color:#fff;border:none;border-radius:5px;padding:6px 14px;font-size:13px;cursor:pointer;z-index:9;}</style></head><body><button class="cb" onclick="document.body.parentElement.parentElement.querySelector('iframe').remove()">✕</button>${html}<script>setTimeout(()=>window.print(),800);<\/script></body></html>`);
   f.contentDocument.close();
 }
-function bHdr(h){const l=(k,v)=>`<div>${k} : <b>${v||"…………………"}</b></div>`;return`<div style="border:1px dotted #000;border-bottom:none;padding:4px 6px;display:flex;justify-content:space-between;align-items:flex-start;font-size:10pt;line-height:1.5"><div style="width:35%"><div style="font-weight:900;text-decoration:underline">${h.mepu||"MEPU-A"}</div>${l("IRE",h.ire)}${l("DPE",h.dpe??h.ire)}${l("DSE",h.dsee)}${l("EP",h.ep)}${l("CLASSE",h.classe)}</div><div style="text-align:center"><div style="font-weight:900;text-decoration:underline">RÉPUBLIQUE DE GUINÉE</div><img src="${LOGO_A}" style="height:46px"><div style="font-style:italic;font-size:9pt">${DV}</div></div><div style="width:25%;text-align:right"><img src="${LOGO_G}" style="height:36px"></div></div>`;}
-function bTit(t,an){return`<div style="border:1px dotted #000;border-top:none;text-align:center;padding:2px;margin-bottom:4px;font-size:10pt"><div>${t}</div><div>ANNÉE - SCOLAIRE : ${an}</div><div style="font-style:italic;text-decoration:underline">Classement par ordre de mérite</div></div>`;}
+const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const emb=`<img src="${LOGO_A}" style="position:absolute;left:41%;top:14px;width:10%;max-width:74px">`;
+const rep_=`<div style="position:absolute;right:11%;top:18px;display:flex;align-items:center;gap:6px;white-space:nowrap"><span>RÉPUBLIQUE DE</span><img src="${LOGO_G}" alt="Guinée" style="height:30px"></div>`;
+function bHdr(h){const v=x=>x?esc(x):"…………………";return`<div style="position:relative;border:1px dotted #000;border-bottom:none;padding:3px 4px 0;font-size:10pt;line-height:1.5;color:#000"><div><div style="text-decoration:underline">${esc(h.mepu||"MEPU-A")}</div><div>IRE&nbsp;&nbsp;&nbsp;&nbsp;: ${v(h.ire)}</div><div>DPE&nbsp;&nbsp;: ${v(h.dpe??h.ire)}</div><div>DSE&nbsp;&nbsp;: ${v(h.dsee)}</div><div style="margin-top:6px">EP : ${v(h.ep)}</div><div style="margin-top:6px">CLASSE : ${v(h.classe)}</div></div>${emb}${rep_}<div style="position:absolute;right:13%;top:50px;font-style:italic;font-size:9pt;white-space:nowrap">${DV}</div></div>`;}
+function bTit(t,an){return`<div style="border:1px dotted #000;border-top:none;text-align:center;padding:0 2px 2px;margin-bottom:4px;font-size:10pt;line-height:1.4;color:#000"><div>${t}</div><div>ANNÉE - SCOLAIRE : ${esc(an)}</div>${/^(MOYENNES|NOTES)/.test(t)?"":'<div style="font-style:italic;text-decoration:underline">Classement par ordre de mérite</div>'}</div>`;}
+function bHdrS(h){const v=x=>x?esc(String(x).toUpperCase()):"…………………………";return`<div style="position:relative;font-size:9pt;font-weight:700;line-height:1.7;min-height:70px"><div>IRE : ${v(h.ire)}</div><div>DPE : ${v(h.dpe??h.ire)}</div><div>DSE : ${v(h.dsee)}</div><div>EP : ${v(h.ep)}</div>${emb.replace("top:14px","top:0").replace("max-width:74px","max-width:64px")}<div style="position:absolute;right:4%;top:6px;text-align:center"><div style="display:flex;align-items:center;gap:6px;font-size:12pt">RÉPUBLIQUE DE <img src="${LOGO_G}" alt="Guinée" style="height:30px"></div><div><span style="color:#c00">Travail</span> - <span style="color:#c9a000">Justice</span> - <span style="color:#080">Solidarité</span></div></div></div>`;}
 const canTit=t=>({"Vu le DSEE":"Vu le DSE","Chargé(e) de cours":"Chargé(e) de classe"}[t]||t);
 function vides(de,a,cols,interl){let r="";for(let i=de;i<a;i++){r+=`<tr><td style="text-align:center">${i+1}</td>${"<td></td>".repeat(cols-1)}</tr>`;if(interl)r+=`<tr class="lg"><td colspan="${cols}"></td></tr>`;}return r;}
 const nbCan=(n,max)=>n<=23?23:Math.max(n,max);
@@ -240,10 +244,11 @@ function pMoyMat({header,sigs,eleves,mat,opts={}}){
   const gen=`<tr style="font-weight:900;background:#efefef"><td colspan="2" style="text-align:center">MOYENNE GÉNÉRALE</td>${d.gen.t.map(v=>`<td style="text-align:center">${c(v)}</td>`).join("")}<td style="text-align:center">${c(d.gen.ann)}</td><td style="text-align:center;font-size:9pt">${vierge?"":gObs(d.gen.ann)}</td></tr>`;
   oPW(`${bHdr(header)}<div style="text-align:center;margin:8px 0 6px"><div style="font-weight:900;font-size:12pt">MOYENNES PAR MATIÈRE</div><div style="font-size:10pt">ANNÉE SCOLAIRE : <b>${header.annee}</b></div></div><table><thead><tr><th>N°</th><th style="width:34%">Matières</th><th>1er Trimestre</th><th>2e Trimestre</th><th>3e Trimestre</th><th>Moyenne annuelle</th><th>Obs.</th></tr></thead><tbody>${rows}${gen}</tbody></table>${bSig(header,sigs)}`,true);
 }
+const annMat=(e,m)=>{const v=TR.map(t=>(e.notes[t]||{})[m]);if(v.every(x=>x===undefined||x===""))return"";return fmt(v.reduce((a,x)=>a+(Number(x)||0),0)/3);};
 function pNotesMat({header,sigs,ranked,mat,tri,opts={}}){
   const{vierge=false,nb=ranked.length}=opts;const l=vierge?[]:ranked.slice(0,nb);
-  const rows=l.map((e,i)=>{const n=e.notes[tri]||{};return`<tr><td>${i+1}</td><td>${String(e.matricule||"").replace(/</g,"&lt;")}</td><td>${cap(e.prenom)}</td><td>${e.nom.toUpperCase()}</td><td style="text-align:center">${e.sexe==="M"?"G":e.sexe}</td>${mat.map(m=>`<td style="text-align:center">${n[m]??""}</td>`).join("")}</tr>`;}).join("")+vides(l.length,nb,5+mat.length);
-  oPW(`${bHdr(header)}${bTit(`NOTES PAR MATIÈRE DU ${tri.toUpperCase()} TRIMESTRE`,header.annee)}<table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">MATRICULE</th><th rowspan="2">PRÉNOMS</th><th rowspan="2">NOM</th><th rowspan="2">SEXE</th><th colspan="${mat.length}">MATIÈRES</th></tr><tr>${mat.map(m=>`<th>${m}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${bSig(header,sigs)}`,true);
+  const rows=l.map((e,i)=>{return`<tr><td>${i+1}</td><td>${String(e.matricule||"").replace(/</g,"&lt;")}</td><td>${cap(e.prenom)}</td><td>${e.nom.toUpperCase()}</td><td style="text-align:center">${e.sexe==="M"?"G":e.sexe}</td>${mat.map(m=>`<td style="text-align:center">${annMat(e,m)}</td>`).join("")}</tr>`;}).join("")+vides(l.length,nb,5+mat.length);
+  oPW(`${bHdr(header)}${bTit("MOYENNES PAR MATIÈRE",header.annee)}<table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">MATRICULE</th><th rowspan="2">PRÉNOMS</th><th rowspan="2">NOM</th><th rowspan="2">SEXE</th><th colspan="${mat.length}">MATIÈRES</th></tr><tr>${mat.map(m=>`<th>${m}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${bSig(header,sigs)}`,true);
 }
 function pSynth({header,classes,tri,opts={}}){
   const ann=tri==="ann",v=opts.vierge,T={};const keys=["ins","comp","nComp","avec","sans"];
@@ -254,7 +259,7 @@ function pSynth({header,classes,tri,opts={}}){
     if(cl.length){add("gp",cl.length);Object.keys(d).forEach(k=>add(k,d[k]));}
     return`<tr style="height:30px"><td>${i+1}</td><td style="text-align:center">${niv}</td>${cells(cl.length,d)}</tr>`;}).join("");
   const g=(t,n)=>`<th colspan="${n}">${t}</th>`;
-  oPW(`${bHdr({...header,classe:"Toutes"})}<div style="text-align:center;margin:8px;font-weight:900">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>${ann?"FIN D'ANNÉE":tri.toUpperCase()+" TRIMESTRE"}<br>Année Scolaire : ${header.annee}</div><table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">NIVEAUX</th><th rowspan="2">G P</th>${g("INSCRITS",3)}${g("ONT COMPOSÉ",3)}${g("N'ONT PAS COMPOSÉ",3)}${g("ONT LA MOYENNE",3)}${g("N'ONT PAS LA MOYENNE",3)}${g("POURCENTAGE DES ADMIS(ES)",2)}<th rowspan="2">OBS.</th></tr><tr>${"<th>G</th><th>F</th><th>T</th>".repeat(5)}<th>T</th><th>F</th></tr></thead><tbody>${rows}<tr style="height:30px;font-weight:900"><td colspan="2">TOTAL</td>${cells(T.gp,T)}</tr></tbody></table><div style="text-align:right;margin:16px 40px;font-size:10pt">Fait à ${header.lieu||"…………"} le ……/……/202…<br><br><b>Le Directeur</b><br><br><br>M………………………………………</div>`,true);
+  oPW(`${bHdrS(header)}<div style="text-align:center;margin:8px;font-weight:700;font-family:'Times New Roman',serif">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>${ann?"FIN D'ANNÉE":tri.toUpperCase()+" TRIMESTRE"}<br>Année Scolaire : ${esc(header.annee)}</div><table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">NIVEAUX</th><th rowspan="2">G P</th>${g("INSCRITS",3)}${g("ONT COMPOSÉ",3)}${g("N'ONT PAS COMPOSÉ",3)}${g("ONT LA MOYENNE",3)}${g("N'ONT PAS LA MOYENNE",3)}${g("POURCENTAGE DES ADMIS(ES)",2)}<th rowspan="2">OBS.</th></tr><tr>${"<th>G</th><th>F</th><th>T</th>".repeat(5)}<th>T</th><th>F</th></tr></thead><tbody>${rows}<tr style="height:30px;font-weight:900"><td colspan="2">TOTAL</td>${cells(T.gp,T)}</tr></tbody></table><div style="text-align:right;margin:16px 40px;font-size:10pt">Fait à ${header.lieu||"…………"} le ……/……/202…<br><br><b>Le Directeur</b><br><br><br>M………………………………………</div>`,true);
 }
 function expXls(ranked,header,tri,mat){
   const tab="\t",nl="\n";let s=`${header.mepu}${tab}IRE: ${header.ire}${tab}DSEE: ${header.dsee}${tab}${tab}RÉPUBLIQUE DE GUINÉE${tab}${DV}${nl}EP: ${header.ep}${tab}CLASSE: ${header.classe}${nl}RÉSULTATS DU ${tri.toUpperCase()} TRIMESTRE${nl}ANNÉE: ${header.annee}${nl}${nl}`;
@@ -279,8 +284,7 @@ const thP={border:"1px solid #999",padding:"5px",textAlign:"center",fontWeight:7
 const tdP={border:"1px solid #ccc",padding:"3px 5px",fontSize:11};
 
 // ═══ COMPOSANTS PARTAGÉS ═══
-function OHdr({header,titre}){return(<div style={{marginBottom:6}}><div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:8}}><div style={{fontSize:11,lineHeight:1.8}}><div style={{fontWeight:900,textDecoration:"underline"}}>{header.mepu||"MEPU-A"}</div><div>IRE/DPE : <b>{header.ire}</b></div><div>DSEE : <b>{header.dsee}</b></div><div>EP :&nbsp;<span style={{display:"inline-block",minWidth:110,borderBottom:"1px dotted #555"}}>{header.ep||"\u00A0"}</span></div><div>CLASSE :&nbsp;<span style={{display:"inline-block",minWidth:70,borderBottom:"1px dotted #555"}}>{header.classe}</span></div></div><div style={{textAlign:"right",fontSize:11}}><div style={{fontWeight:900,fontSize:13}}>RÉPUBLIQUE DE GUINÉE</div><div style={{fontStyle:"italic",fontSize:10,marginTop:2}}>{DV}</div></div></div><div style={{textAlign:"center",marginTop:10,marginBottom:2}}><div style={{fontWeight:900,fontSize:13}}>{titre}</div><div style={{fontSize:11,marginTop:2}}>ANNÉE SCOLAIRE : <b>{header.annee}</b></div><div style={{fontStyle:"italic",textDecoration:"underline",fontSize:11,marginTop:2}}>Classement par ordre de mérite</div></div></div>);}
-
+function OHdr({header,titre}){return(<div style={{marginBottom:6,overflowX:"auto"}}><div style={{minWidth:600}} dangerouslySetInnerHTML={{__html:bHdr(header)+bTit(esc(titre).replace(/&#39;/g,"'"),header.annee)}}/></div>);}
 function TStat({stats}){const{g,f,t}=stats;const v=[g.ins,f.ins,t.ins,g.comp,f.comp,t.comp,g.nComp,f.nComp,t.nComp,g.avec,f.avec,t.avec,g.sans,f.sans,t.sans];return(<div style={{marginTop:12,overflowX:"auto"}}><div style={{textAlign:"center",fontWeight:900,fontSize:12,fontStyle:"italic",textDecoration:"underline",marginBottom:4}}>TABLEAU STATISTIQUE</div><table style={{borderCollapse:"collapse",width:"100%",fontSize:10}}><thead><tr>{[["Inscrits",3],["Ont Composé",3],["N'ont pas composé",3],["Ont la moyenne",3],["N'ont pas la moyenne",3],["% admis",2]].map(([l,cs],i)=><th key={i} colSpan={cs} style={{border:"1px solid #999",padding:"3px",textAlign:"center",fontSize:9,fontWeight:700,background:"#f0f0f0"}}>{l}</th>)}</tr><tr>{["G","F","T","G","F","T","G","F","T","G","F","T","G","F","T","Tot","Fil"].map((x,i)=><th key={i} style={{border:"1px solid #999",padding:"2px 3px",textAlign:"center",fontSize:9,fontWeight:700,background:"#f5f5f5"}}>{x}</th>)}</tr></thead><tbody><tr>{v.map((x,i)=><td key={i} style={{border:"1px solid #ccc",padding:"4px 2px",textAlign:"center",fontSize:10}}>{x}</td>)}<td style={{border:"1px solid #ccc",padding:"4px 2px",textAlign:"center",fontWeight:700,fontSize:10}}>{t.pct}%</td><td style={{border:"1px solid #ccc",padding:"4px 2px",textAlign:"center",fontWeight:700,fontSize:10}}>{t.pctF}%</td></tr></tbody></table></div>);}
 
 function SigBlk({header,sigs}){const D="........................................";return(<div style={{marginTop:14}}><div style={{textAlign:"center",fontSize:11,marginBottom:16}}>Fait à&nbsp;<span style={{display:"inline-block",minWidth:100,borderBottom:"1px dotted #555",textAlign:"center"}}>{header.lieu||"\u00A0"}</span>&nbsp;le&nbsp;<span style={{fontWeight:700,color:"#2d6a4f"}}>{toDay()}</span></div><div style={{display:"flex",justifyContent:"space-between",textAlign:"center",fontSize:11,marginBottom:30,flexWrap:"wrap",gap:6}}>{["gauche","centre","droite"].map(p=><div key={p} style={{flex:1,fontWeight:700,minWidth:100}}>{sigs[p]?.titre}</div>)}</div><div style={{display:"flex",justifyContent:"space-between",textAlign:"center",flexWrap:"wrap",gap:6}}>{["gauche","centre","droite"].map(p=><div key={p} style={{flex:1,padding:"0 8px",minWidth:100}}>{sigs[p]?.nom?<div style={{borderTop:"1px solid #444",paddingTop:3,fontSize:11,fontWeight:600}}>{sigs[p].nom}</div>:<div style={{color:"#555",fontSize:11,borderTop:"1px dotted #bbb",paddingTop:3}}>{D}</div>}</div>)}</div></div>);}
@@ -308,7 +312,7 @@ function PDlg({onClose,rI,rAI,mat,header,sigs,tri,classes}){
     <div style={{marginBottom:12}}>
       <div style={cL}>TYPE DE FICHE</div>
       <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
-        {[{id:"saisie",l:"📋 Fiche de saisie des notes (Paysage)"},{id:"resultats",l:"📄 Résultats trimestriels (Portrait)"},{id:"annuelle",l:"🏆 Résultats fin d'année (Portrait)"},{id:"matieres",l:"📊 Moyennes par matière (Paysage)"},{id:"notesmat",l:"🧾 Notes par matière, par élève (Paysage)"},{id:"synth",l:"🏫 Synthèse du trimestre, CP1 à CM2"},{id:"synthann",l:"🏫 Synthèse de fin d'année, CP1 à CM2"}].map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontSize:13}}><input type="radio" name="tp" checked={type===o.id} onChange={()=>setType(o.id)}/>{o.l}</label>)}
+        {[{id:"saisie",l:"📋 Fiche de saisie des notes (Paysage)"},{id:"resultats",l:"📄 Résultats trimestriels (Portrait)"},{id:"annuelle",l:"🏆 Résultats fin d'année (Portrait)"},{id:"notesmat",l:"📊 Moyennes annuelles par matière, par élève (Paysage)"},{id:"synth",l:"🏫 Synthèse du trimestre, CP1 à CM2"},{id:"synthann",l:"🏫 Synthèse de fin d'année, CP1 à CM2"}].map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontSize:13}}><input type="radio" name="tp" checked={type===o.id} onChange={()=>setType(o.id)}/>{o.l}</label>)}
       </div>
     </div>
     <div style={{display:"flex",gap:14,flexWrap:"wrap",marginBottom:12}}>
@@ -556,22 +560,17 @@ function AnnTab({header,sigs,ranked,stats}){
 }
 
 // ═══ ONGLET MOYENNES PAR MATIÈRE ═══
-function MoyMatTab({header,sigs,eleves,matieres,tri,isAdmin,uEl,uNote}){
-  const[ann,setAnn]=useState(false);
-  const val=(e,m)=>{if(!ann)return(e.notes[tri]||{})[m]??"";const v=TR.map(t=>(e.notes[t]||{})[m]).filter(x=>x!==undefined&&x!==""&&!isNaN(Number(x))).map(Number);return v.length?fmt(v.reduce((a,b)=>a+b,0)/v.length):"";};
-  const moy=m=>{const v=eleves.map(e=>val(e,m)).filter(x=>x!==""&&!isNaN(Number(x))).map(Number);return v.length?fmt(v.reduce((a,b)=>a+b,0)/v.length):"";};
-  const note=(id,m,x)=>{const v=x.replace(",",".");if(/^\d{0,2}(\.\d{0,2})?$/.test(v)&&Number(v)<=20)uNote(id,tri,m,v);};
-  const td={border:"1px solid #000",padding:2,textAlign:"center"};
-  const champ=(e,k,w)=><td style={td}>{isAdmin?<input className="ii" data-nom={k} style={{minWidth:w}} value={e[k]||""} onChange={x=>uEl(e.id,k,x.target.value)}/>:e[k]}</td>;
+function MoyMatTab({header,sigs,eleves,matieres,isAdmin,uEl}){
+  const td={border:"1px solid #000",padding:"3px 4px",textAlign:"center"};
+  const lignes=eleves.length?eleves:[null];
   return(<div style={{background:"#fff",borderRadius:8,padding:"16px 14px"}}>
-    <OHdr header={header} titre={ann?"MOYENNES PAR MATIÈRE (ANNUELLES)":`MOYENNES PAR MATIÈRE DU ${tri.toUpperCase()} TRIMESTRE`}/>
-    <label className="np" style={{fontSize:12}}><input type="checkbox" checked={ann} onChange={e=>setAnn(e.target.checked)}/> Afficher les moyennes annuelles</label>
+    <OHdr header={header} titre="MOYENNES PAR MATIÈRE"/>
     <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",fontSize:11,marginTop:8}}>
       <thead><tr>{["N°","MATRICULE","PRÉNOMS","NOM","SEXE"].map(h=><th key={h} rowSpan={2} style={td}>{h}</th>)}<th colSpan={matieres.length||1} style={td}>MATIÈRES</th></tr><tr>{matieres.map(m=><th key={m} style={td}>{m}</th>)}</tr></thead>
-      <tbody>{eleves.map((e,i)=><tr key={e.id}><td style={td}>{i+1}</td>{champ(e,"matricule",70)}{champ(e,"prenom",90)}{champ(e,"nom",80)}
-        <td style={td}>{isAdmin?<select value={e.sexe} onChange={x=>uEl(e.id,"sexe",x.target.value)}><option value="M">G</option><option value="F">F</option></select>:(e.sexe==="M"?"G":"F")}</td>
-        {matieres.map(m=><td key={m} style={td}>{isAdmin&&!ann?<input className="ni" data-nom={m} inputMode="decimal" style={{minWidth:36}} value={val(e,m)} onChange={x=>note(e.id,m,x.target.value)}/>:val(e,m)}</td>)}</tr>)}
-        <tr style={{fontWeight:800}}><td colSpan={5} style={td}>MOYENNE DE LA CLASSE</td>{matieres.map(m=><td key={m} style={td}>{moy(m)}</td>)}</tr></tbody>
+      <tbody>{lignes.map((e,i)=><tr key={e?e.id:"vide"}><td style={td}>{i+1}</td>
+        <td style={td}>{e&&(isAdmin?<input className="ii" data-nom="Matricule" style={{minWidth:70}} value={e.matricule||""} onChange={x=>uEl(e.id,"matricule",x.target.value)}/>:e.matricule)}</td>
+        <td style={td}>{e?.prenom}</td><td style={td}>{e?.nom}</td><td style={td}>{e&&(e.sexe==="M"?"G":"F")}</td>
+        {matieres.map(m=><td key={m} style={td}>{e?annMat(e,m):""}</td>)}</tr>)}</tbody>
     </table></div>
     <SigBlk header={header} sigs={sigs}/>
   </div>);
@@ -781,7 +780,7 @@ function App(){
 
       {aTab==="annuelle"&&<AnnTab header={header} sigs={sigs} ranked={rAI} stats={stAI}/>}
 
-      {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={isA?eleves:eI} matieres={matieres} tri={aTri} isAdmin={isA} uEl={uEl} uNote={uNote}/>}
+      {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={eI} matieres={matieres} isAdmin={isA} uEl={uEl}/>}
     </div>
 
     {/* BOUTON RETOUR */}
