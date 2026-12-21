@@ -60,7 +60,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="1.5.3";
+const APP_VERSION="1.5.4";
 const APP_BUILD="21/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -259,7 +259,7 @@ function pSynth({header,classes,tri,opts={}}){
     if(cl.length){add("gp",cl.length);Object.keys(d).forEach(k=>add(k,d[k]));}
     return`<tr style="height:30px"><td>${i+1}</td><td style="text-align:center">${niv}</td>${cells(cl.length,d)}</tr>`;}).join("");
   const g=(t,n)=>`<th colspan="${n}">${t}</th>`;
-  oPW(`${bHdrS(header)}<div style="text-align:center;margin:8px;font-weight:700;font-family:'Times New Roman',serif">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>${ann?"FIN D'ANNÉE":tri.toUpperCase()+" TRIMESTRE"}<br>Année Scolaire : ${esc(header.annee)}</div><table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">NIVEAUX</th><th rowspan="2">G P</th>${g("INSCRITS",3)}${g("ONT COMPOSÉ",3)}${g("N'ONT PAS COMPOSÉ",3)}${g("ONT LA MOYENNE",3)}${g("N'ONT PAS LA MOYENNE",3)}${g("POURCENTAGE DES ADMIS(ES)",2)}<th rowspan="2">OBS.</th></tr><tr>${"<th>G</th><th>F</th><th>T</th>".repeat(5)}<th>T</th><th>F</th></tr></thead><tbody>${rows}<tr style="height:30px;font-weight:900"><td colspan="2">TOTAL</td>${cells(T.gp,T)}</tr></tbody></table><div style="text-align:right;margin:16px 40px;font-size:10pt">Fait à ${header.lieu||"…………"} le ……/……/202…<br><br><b>Le Directeur</b><br><br><br>M………………………………………</div>`,true);
+  oPW(`${bHdrS(header)}<div style="text-align:center;margin:8px;font-weight:700;font-family:'Times New Roman',serif">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>${ann?"FIN D'ANNÉE":tri.toUpperCase()+" TRIMESTRE"}<br>Année Scolaire : ${esc(header.annee)}</div><table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">NIVEAUX</th><th rowspan="2">G P</th>${g("INSCRITS",3)}${g("ONT COMPOSÉ",3)}${g("N'ONT PAS COMPOSÉ",3)}${g("ONT LA MOYENNE",3)}${g("N'ONT PAS LA MOYENNE",3)}${g("POURCENTAGE DES ADMIS(ES)",2)}<th rowspan="2">OBS.</th></tr><tr>${"<th>G</th><th>F</th><th>T</th>".repeat(5)}<th>T</th><th>F</th></tr></thead><tbody>${rows}<tr style="height:30px;font-weight:900"><td colspan="2">TOTAL</td>${cells(T.gp,T)}</tr></tbody></table><div style="text-align:right;margin:16px 40px;font-size:10pt">Fait à ${header.lieu||"…………"} le ${toDay()}<br><br><b>Le Directeur</b><br><br><br>M………………………………………</div>`,true);
 }
 function expXls(ranked,header,tri,mat){
   const tab="\t",nl="\n";let s=`${header.mepu}${tab}IRE: ${header.ire}${tab}DSEE: ${header.dsee}${tab}${tab}RÉPUBLIQUE DE GUINÉE${tab}${DV}${nl}EP: ${header.ep}${tab}CLASSE: ${header.classe}${nl}RÉSULTATS DU ${tri.toUpperCase()} TRIMESTRE${nl}ANNÉE: ${header.annee}${nl}${nl}`;
@@ -270,7 +270,9 @@ function expXls(ranked,header,tri,mat){
 
 // ═══ ÉTAT INITIAL ═══
 const mEl=id=>({id,prenom:"",nom:"",sexe:"M",notes:{"1er":{},"2ème":{},"3ème":{}}});
-const mHdr=(cl="1ère Année A")=>({mepu:"MEPU-A",ire:"Mamou",dpe:"Mamou",dsee:"Boulliwel",ep:"",classe:cl,annee:"2026 - 2027",lieu:"Boulliwel"});
+// Année scolaire selon la date du jour : elle change au 1er septembre
+function anneeSco(){const d=new Date(),a=d.getFullYear()-(d.getMonth()<8?1:0);return`${a} - ${a+1}`;}
+const mHdr=(cl="1ère Année A")=>({mepu:"MEPU-A",ire:"Mamou",dpe:"Mamou",dsee:"Boulliwel",ep:"",classe:cl,annee:anneeSco(),lieu:"Boulliwel"});
 const mSig=()=>({gauche:{titre:"Vu le DSE",nom:""},centre:{titre:"Vu le Directeur",nom:""},droite:{titre:"Chargé(e) de classe",nom:""}});
 const mCl=cl=>({header:mHdr(cl),sigs:mSig(),eleves:[mEl(1)],nextId:2,matieres:getMD(cl)});
 function bDef(){const dc=["1ère Année A","2ème Année A","3ème Année A"];const cd={};dc.forEach(cl=>{cd[cl]=mCl(cl);});return{classesData:cd,credentials:CDC,availableClasses:dc};}
@@ -650,7 +652,8 @@ function App(){
   const hRet=()=>{if(!navH.length)return;const p=navH[navH.length-1];setNavH(h=>h.slice(0,-1));setAClR(p.aCl);setATriR(p.aTri);setATabR(p.aTab);};
 
   const cd=appState.classesData[aCl]||mCl(aCl);
-  const{header,sigs,eleves,nextId,matieres}=cd;
+  const{sigs,eleves,nextId,matieres}=cd;
+  const header={...cd.header,annee:anneeSco()};
 
   const uH=useCallback((f,v)=>{setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],header:{...s.classesData[aCl].header,[f]:v}}}}));setUnsaved(true);},[aCl]);
   const uSig=useCallback((pos,f,v)=>{setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],sigs:{...s.classesData[aCl].sigs,[pos]:{...s.classesData[aCl].sigs[pos],[f]:v}}}}}));setUnsaved(true);},[aCl]);
@@ -727,7 +730,7 @@ function App(){
         <div style={{display:"flex",flexWrap:"wrap",gap:7,alignItems:"flex-end"}}>
           {[{k:"mepu",l:"MEPU",w:65},{k:"ire",l:"IRE",w:85},{k:"dpe",l:"DPE",w:85},{k:"dsee",l:"DSE",w:85},{k:"ep",l:"E.P.",w:120},{k:"annee",l:"Année Scolaire",w:105},{k:"lieu",l:"Lieu",w:85}].map(({k,l,w})=><label key={k} style={{display:"flex",flexDirection:"column",gap:2}}>
             <span style={cL}>{l}</span>
-            <input value={header[k]||""} onChange={e=>uH(k,e.target.value)} style={{...cI,width:w}}/>
+            <input value={header[k]||""} readOnly={k==="annee"} title={k==="annee"?"Année scolaire automatique":undefined} onChange={e=>uH(k,e.target.value)} style={{...cI,width:w}}/>
           </label>)}
           <div style={{display:"flex",flexDirection:"column",gap:2}}>
             <span style={cL}>DATE (auto)</span>
