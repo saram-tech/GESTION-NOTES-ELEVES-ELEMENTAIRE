@@ -60,7 +60,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="1.5.4";
+const APP_VERSION="1.6.0";
 const APP_BUILD="21/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -204,7 +204,7 @@ function bHdrS(h){const v=x=>x?esc(String(x).toUpperCase()):"………………�
 const canTit=t=>({"Vu le DSEE":"Vu le DSE","Chargé(e) de cours":"Chargé(e) de classe"}[t]||t);
 function vides(de,a,cols,interl){let r="";for(let i=de;i<a;i++){r+=`<tr><td style="text-align:center">${i+1}</td>${"<td></td>".repeat(cols-1)}</tr>`;if(interl)r+=`<tr class="lg"><td colspan="${cols}"></td></tr>`;}return r;}
 const nbCan=(n,max)=>n<=23?23:Math.max(n,max);
-function bSig(h,sg){const D="........................................";return`<div style="margin-top:16px"><div style="text-align:center;font-size:10pt;margin-bottom:18px">Fait à <span style="display:inline-block;min-width:110px;border-bottom:1px dotted #555;text-align:center">${h.lieu||"&nbsp;"}</span> le <span style="display:inline-block;min-width:85px;border-bottom:1px dotted #555;text-align:center">${toDay()}</span></div><div style="display:flex;justify-content:space-between;text-align:center;font-size:10pt;margin-bottom:36px">${["gauche","centre","droite"].map(p=>`<div style="flex:1"><b>${canTit(sg[p].titre)}</b></div>`).join("")}</div><div style="display:flex;justify-content:space-between;text-align:center">${["gauche","centre","droite"].map(p=>`<div style="flex:1;padding:0 8px">${sg[p].nom?`<div style="border-top:1px solid #444;padding-top:3px;font-weight:600">${sg[p].nom}</div>`:`<div style="border-top:1px dotted #aaa;padding-top:3px;color:#555">${D}</div>`}</div>`).join("")}</div></div>`;}
+function bSig(h,sg){const D="........................................";return`<div style="margin-top:16px"><div style="text-align:center;font-size:10pt;margin-bottom:18px">Fait à <span style="display:inline-block;min-width:110px;border-bottom:1px dotted #555;text-align:center">${h.lieu||"&nbsp;"}</span> le <span style="display:inline-block;min-width:85px;border-bottom:1px dotted #555;text-align:center">${h.vierge?"……/……/………":toDay()}</span></div><div style="display:flex;justify-content:space-between;text-align:center;font-size:10pt;margin-bottom:36px">${["gauche","centre","droite"].map(p=>`<div style="flex:1"><b>${canTit(sg[p].titre)}</b></div>`).join("")}</div><div style="display:flex;justify-content:space-between;text-align:center">${["gauche","centre","droite"].map(p=>`<div style="flex:1;padding:0 8px">${sg[p].nom?`<div style="border-top:1px solid #444;padding-top:3px;font-weight:600">${sg[p].nom}</div>`:`<div style="border-top:1px dotted #aaa;padding-top:3px;color:#555">${D}</div>`}</div>`).join("")}</div></div>`;}
 function bStat(st){const{g,f,t}=st;const v=[g.ins,f.ins,t.ins,g.comp,f.comp,t.comp,g.nComp,f.nComp,t.nComp,g.avec,f.avec,t.avec,g.sans,f.sans,t.sans];return`<div style="margin-top:14px"><div style="text-align:center;font-weight:900;font-style:italic;text-decoration:underline;margin-bottom:4px;font-size:11pt">TABLEAU STATISTIQUE</div><table style="font-size:9pt"><thead><tr><th colspan="3">Inscrits</th><th colspan="3">Ont Composé</th><th colspan="3">N'ont pas composé</th><th colspan="3">Ont la moyenne</th><th colspan="3">N'ont pas la moyenne</th><th colspan="2">Pourcentage des admis</th></tr><tr>${["G","F","T","G","F","T","G","F","T","G","F","T","G","F","T","Total","Filles"].map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody><tr>${v.map(x=>t.ins?x:"").map(x=>`<td style="text-align:center">${x}</td>`).join("")}<td style="text-align:center;font-weight:700">${t.ins?t.pct+"%":""}</td><td style="text-align:center;font-weight:700">${t.ins?t.pctF+"%":""}</td></tr></tbody></table></div>`;}
 function lgV(n,c){return Array.from({length:n},()=>`<tr class="lg">${Array.from({length:c},()=>`<td></td>`).join("")}</tr>`).join("");}
 
@@ -259,7 +259,7 @@ function pSynth({header,classes,tri,opts={}}){
     if(cl.length){add("gp",cl.length);Object.keys(d).forEach(k=>add(k,d[k]));}
     return`<tr style="height:30px"><td>${i+1}</td><td style="text-align:center">${niv}</td>${cells(cl.length,d)}</tr>`;}).join("");
   const g=(t,n)=>`<th colspan="${n}">${t}</th>`;
-  oPW(`${bHdrS(header)}<div style="text-align:center;margin:8px;font-weight:700;font-family:'Times New Roman',serif">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>${ann?"FIN D'ANNÉE":tri.toUpperCase()+" TRIMESTRE"}<br>Année Scolaire : ${esc(header.annee)}</div><table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">NIVEAUX</th><th rowspan="2">G P</th>${g("INSCRITS",3)}${g("ONT COMPOSÉ",3)}${g("N'ONT PAS COMPOSÉ",3)}${g("ONT LA MOYENNE",3)}${g("N'ONT PAS LA MOYENNE",3)}${g("POURCENTAGE DES ADMIS(ES)",2)}<th rowspan="2">OBS.</th></tr><tr>${"<th>G</th><th>F</th><th>T</th>".repeat(5)}<th>T</th><th>F</th></tr></thead><tbody>${rows}<tr style="height:30px;font-weight:900"><td colspan="2">TOTAL</td>${cells(T.gp,T)}</tr></tbody></table><div style="text-align:right;margin:16px 40px;font-size:10pt">Fait à ${header.lieu||"…………"} le ${toDay()}<br><br><b>Le Directeur</b><br><br><br>M………………………………………</div>`,true);
+  oPW(`${bHdrS(header)}<div style="text-align:center;margin:8px;font-weight:700;font-family:'Times New Roman',serif">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>${ann?"FIN D'ANNÉE":tri.toUpperCase()+" TRIMESTRE"}<br>Année Scolaire : ${esc(header.annee)}</div><table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">NIVEAUX</th><th rowspan="2">G P</th>${g("INSCRITS",3)}${g("ONT COMPOSÉ",3)}${g("N'ONT PAS COMPOSÉ",3)}${g("ONT LA MOYENNE",3)}${g("N'ONT PAS LA MOYENNE",3)}${g("POURCENTAGE DES ADMIS(ES)",2)}<th rowspan="2">OBS.</th></tr><tr>${"<th>G</th><th>F</th><th>T</th>".repeat(5)}<th>T</th><th>F</th></tr></thead><tbody>${rows}<tr style="height:30px;font-weight:900"><td colspan="2">TOTAL</td>${cells(T.gp,T)}</tr></tbody></table><div style="text-align:right;margin:16px 40px;font-size:10pt">Fait à ${header.lieu||"…………"} le ${header.vierge?"……/……/………":toDay()}<br><br><b>Le Directeur</b><br><br><br>M………………………………………</div>`,true);
 }
 function expXls(ranked,header,tri,mat){
   const tab="\t",nl="\n";let s=`${header.mepu}${tab}IRE: ${header.ire}${tab}DSEE: ${header.dsee}${tab}${tab}RÉPUBLIQUE DE GUINÉE${tab}${DV}${nl}EP: ${header.ep}${tab}CLASSE: ${header.classe}${nl}RÉSULTATS DU ${tri.toUpperCase()} TRIMESTRE${nl}ANNÉE: ${header.annee}${nl}${nl}`;
@@ -300,14 +300,17 @@ function PDlg({onClose,rI,rAI,mat,header,sigs,tri,classes}){
   const[nb,setNb]=useState("23");
   const[interl,setInterl]=useState(false);
   const go=()=>{
+    // Fiche vierge : ni adresse de l'école, ni lieu, ni date ; l'année scolaire reste
+    const hd=vierge?{...header,ire:"",dpe:"",dsee:"",ep:"",lieu:"",vierge:true}:header;
+    const sg=vierge?Object.fromEntries(Object.entries(sigs).map(([k,v])=>[k,{...v,nom:""}])):sigs;
     const opts={nb:vierge?Math.min(150,Math.max(1,parseInt(nb,10)||1)):Math.max(1,rI.length),interl,vierge};
-    if(type==="saisie")pSaisie({header,sigs,ranked:rI,mat,tri,opts});
-    else if(type==="resultats")pResultats({header,sigs,ranked:rI,mat,tri,opts});
-    else if(type==="notesmat")pNotesMat({header,sigs,ranked:rI,mat,tri,opts});
-    else if(type==="synth")pSynth({header,classes,tri,opts});
-    else if(type==="synthann")pSynth({header,classes,tri:"ann",opts});
-    else if(type==="matieres")pMoyMat({header,sigs,eleves:rI,mat,opts});
-    else pAnnuelle({header,sigs,ranked:rAI,mat,opts});
+    if(type==="saisie")pSaisie({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
+    else if(type==="resultats")pResultats({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
+    else if(type==="notesmat")pNotesMat({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
+    else if(type==="synth")pSynth({header:hd,classes,tri,opts});
+    else if(type==="synthann")pSynth({header:hd,classes,tri:"ann",opts});
+    else if(type==="matieres")pMoyMat({header:hd,sigs:sg,eleves:rI,mat,opts});
+    else pAnnuelle({header:hd,sigs:sg,ranked:rAI,mat,opts});
   };
   return(<div className="mb"><div className="mo" style={{maxWidth:490}}>
     <div style={{fontWeight:800,fontSize:15,marginBottom:14,color:"#1a3a2a"}}>🖨️ Impression / PDF</div>
