@@ -60,7 +60,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="1.8.0";
+const APP_VERSION="1.8.1";
 const APP_BUILD="21/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -87,9 +87,7 @@ function genPwd(n=12){
   const p=[pick(L),pick(U),pick(D),pick(S)];while(p.length<n)p.push(pick(all));
   for(let i=p.length-1;i>0;i--){const j=rnd(i+1);[p[i],p[j]]=[p[j],p[i]];}return p.join("");
 }
-async function saveCred(id,pw){
-  try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store){await navigator.credentials.store(new PasswordCredential({id,password:pw,name:id==="administrateur"?"Administrateur":"Visiteur"}));}}catch(e){}
-}
+async function saveCred(){try{await navigator.credentials?.preventSilentAccess?.();}catch(e){}}
 const pwStyle={background:"#e8f4ff",color:"#1a3a2a",border:"1px dashed #2d6a4f",borderRadius:6,padding:"6px 10px",cursor:"pointer",fontWeight:700,fontSize:11,width:"100%",marginBottom:10};
 
 // ═══ NOMS DES PARTIES : INFOBULLE AU SURVOL (sans son) ═══
@@ -458,9 +456,9 @@ function CPwdDlg({credentials,setCredentials,session,onClose,notify}){
   const dC=()=>{const k=f.t;if(!isA&&k!==session.role){setF(x=>({...x,err:"Vous ne pouvez modifier que votre propre mot de passe."}));return;}if(credentials[k].password!==f.op){setF(x=>({...x,err:"Ancien mot de passe incorrect."}));return;}if(f.np.length<6){setF(x=>({...x,err:"Min. 6 caractères."}));return;}if(f.np!==f.cf){setF(x=>({...x,err:"Les mots de passe ne correspondent pas."}));return;}setCredentials(c=>({...c,[k]:{...c[k],password:f.np}}));saveCred(k==="admin"?"administrateur":"visiteur",f.np);setF(x=>({...x,err:"",ok:"✅ Modifié !"}));setTimeout(()=>{notify("✅ Mot de passe modifié.");onClose();},1500);};
   return(<div className="mb"><div className="mo"><div style={{fontWeight:800,fontSize:15,marginBottom:14,color:"#1a3a2a"}}>🔑 Changer le mot de passe</div>
     <form onSubmit={e=>{e.preventDefault();dC();}} autoComplete="on">
-    <input type="text" name="username" autoComplete="username" value={f.t==="admin"?"administrateur":"visiteur"} readOnly tabIndex={-1} aria-hidden="true" data-muet="1" style={{position:"absolute",opacity:0,height:1,width:1,pointerEvents:"none"}}/>
+    
     {isA&&<div style={{marginBottom:12}}><div style={cL}>COMPTE</div><select value={f.t} onChange={e=>setF(x=>({...x,t:e.target.value,err:"",ok:""}))} style={{...cI,width:"100%",marginTop:3}}><option value="admin">Administrateur</option><option value="visiteur">Visiteur</option></select></div>}
-    {[{k:"op",l:"ANCIEN MOT DE PASSE",sh:"sO",ph:""},{k:"np",l:"NOUVEAU MOT DE PASSE",sh:"sN",ph:"Min. 6 caractères"},{k:"cf",l:"CONFIRMER",sh:"sN",ph:""}].map(({k,l,sh,ph})=><div key={k} style={{marginBottom:10}}><div style={cL}>{l}</div><div style={{position:"relative",marginTop:3}}><input type={f[sh]?"text":"password"} name={k} autoComplete={k==="op"?"current-password":"new-password"} value={f[k]} onChange={e=>setF(x=>({...x,[k]:e.target.value,err:"",ok:""}))} style={{...cI,width:"100%",paddingRight:36}} placeholder={ph}/><button type="button" data-nom="Afficher / masquer le mot de passe" onClick={()=>setF(x=>({...x,[sh]:!x[sh]}))} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#888"}}>{f[sh]?"🙈":"👁️"}</button></div></div>)}
+    {[{k:"op",l:"ANCIEN MOT DE PASSE",sh:"sO",ph:""},{k:"np",l:"NOUVEAU MOT DE PASSE",sh:"sN",ph:"Min. 6 caractères"},{k:"cf",l:"CONFIRMER",sh:"sN",ph:""}].map(({k,l,sh,ph})=><div key={k} style={{marginBottom:10}}><div style={cL}>{l}</div><div style={{position:"relative",marginTop:3}}><input type={f[sh]?"text":"password"} name={k} autoComplete={k==="op"?"new-password":"new-password"} value={f[k]} onChange={e=>setF(x=>({...x,[k]:e.target.value,err:"",ok:""}))} style={{...cI,width:"100%",paddingRight:36}} placeholder={ph}/><button type="button" data-nom="Afficher / masquer le mot de passe" onClick={()=>setF(x=>({...x,[sh]:!x[sh]}))} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#888"}}>{f[sh]?"🙈":"👁️"}</button></div></div>)}
     <button type="button" onClick={()=>{const p=genPwd();setF(x=>({...x,np:p,cf:p,sN:true,err:"",ok:""}));}} style={pwStyle}>🎲 Suggérer un mot de passe fort</button>
     {f.err&&<div style={{color:"#c00",fontSize:12,marginBottom:8}}>{f.err}</div>}
     {f.ok&&<div style={{color:"#2d6a4f",fontSize:12,marginBottom:8,fontWeight:700}}>{f.ok}</div>}
@@ -473,7 +471,8 @@ function CPwdDlg({credentials,setCredentials,session,onClose,notify}){
 function Login({credentials,setCredentials,onLogin}){
   const[f,setF]=useState({user:"administrateur",pass:"",err:"",sp:false});
   const[rm,setRm]=useState(false);
-  useEffect(()=>{try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.get){navigator.credentials.get({password:true,mediation:"silent"}).then(c=>{if(c&&c.password)setF(x=>({...x,user:["administrateur","visiteur"].includes(c.id)?c.id:x.user,pass:c.password}));}).catch(()=>{});}}catch(e){}},[]);
+  const[libre,setLibre]=useState(false);
+  useEffect(()=>{saveCred();},[]);
   const[rf,setRf]=useState({user:"",code:"",np:"",err:"",ok:"",sc:false,sp:false});
   const dL=()=>{const u=f.user==="administrateur"?"admin":"visiteur";if(credentials[u]?.password===f.pass){saveCred(f.user,f.pass);onLogin(f.user,credentials[u].role);}else setF(x=>({...x,err:"Identifiant ou mot de passe incorrect."}));};
   const dR=()=>{if(!rf.user){setRf(x=>({...x,err:"Choisissez un utilisateur."}));return;}const u=rf.user==="administrateur"?"admin":"visiteur";if(rf.code!==RCC[u]){setRf(x=>({...x,err:"Code incorrect."}));return;}if(rf.np.length<6){setRf(x=>({...x,err:"Min. 6 caractères."}));return;}setCredentials(c=>({...c,[u]:{...c[u],password:rf.np}}));saveCred(rf.user,rf.np);setRf(x=>({...x,err:"",ok:"✅ Réinitialisé !"}));setTimeout(()=>setRm(false),1500);};
@@ -483,14 +482,14 @@ function Login({credentials,setCredentials,onLogin}){
       <div style={{fontWeight:900,fontSize:17,color:"#1a3a2a"}}>GESTION DES NOTES</div>
       <div style={{fontSize:11,color:"#888",marginBottom:22}}>GUINÉE — MEPU-A<div style={{fontSize:10,marginTop:2}}>Version {APP_VERSION} · {APP_BUILD}</div></div>
       {!rm?(<form onSubmit={e=>{e.preventDefault();dL();}} autoComplete="on">
-        <input type="text" name="username" autoComplete="username" value={f.user} readOnly tabIndex={-1} aria-hidden="true" data-muet="1" style={{position:"absolute",opacity:0,height:1,width:1,pointerEvents:"none"}}/>
+        
         <div style={{marginBottom:12,textAlign:"left"}}><div style={cL}>UTILISATEUR</div><select value={f.user} onChange={e=>setF(x=>({...x,user:e.target.value,err:""}))} style={{...cI,width:"100%",marginTop:3}}><option value="administrateur">Administrateur</option><option value="visiteur">Visiteur</option></select></div>
-        <div style={{marginBottom:6,textAlign:"left"}}><div style={cL}>MOT DE PASSE</div><div style={{position:"relative",marginTop:3}}><input type={f.sp?"text":"password"} value={f.pass} onChange={e=>setF(x=>({...x,pass:e.target.value,err:""}))} name="password" id="gn-pass" autoComplete="current-password" style={{...cI,width:"100%",paddingRight:36}} placeholder="••••••••"/><button type="button" data-nom="Afficher / masquer le mot de passe" onClick={()=>setF(x=>({...x,sp:!x.sp}))} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:14,color:"#888"}}>{f.sp?"🙈":"👁️"}</button></div></div>
+        <div style={{marginBottom:6,textAlign:"left"}}><div style={cL}>MOT DE PASSE</div><div style={{position:"relative",marginTop:3}}><input type={f.sp?"text":"password"} value={f.pass} onChange={e=>setF(x=>({...x,pass:e.target.value,err:""}))} name="gn-code-acces" autoComplete="new-password" readOnly={!libre} onFocus={()=>setLibre(true)} data-lpignore="true" data-1p-ignore="true" style={{...cI,width:"100%",paddingRight:36}} placeholder="••••••••"/><button type="button" data-nom="Afficher / masquer le mot de passe" onClick={()=>setF(x=>({...x,sp:!x.sp}))} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:14,color:"#888"}}>{f.sp?"🙈":"👁️"}</button></div></div>
         <div style={{textAlign:"right",marginBottom:12}}><span style={{fontSize:11,color:"#2d6a4f",cursor:"pointer",textDecoration:"underline"}} onClick={()=>setRm(true)}>Mot de passe oublié ?</span></div>
         {f.err&&<div style={{color:"#c00",fontSize:12,marginBottom:10}}>{f.err}</div>}
         <button type="submit" style={{width:"100%",padding:"11px",background:"#1a3a2a",color:"white",border:"none",borderRadius:7,fontWeight:800,fontSize:14,cursor:"pointer"}}>Se connecter</button>
       </form>):(<form onSubmit={e=>{e.preventDefault();dR();}} autoComplete="on">
-        <input type="text" name="username" autoComplete="username" value={rf.user} readOnly tabIndex={-1} aria-hidden="true" data-muet="1" style={{position:"absolute",opacity:0,height:1,width:1,pointerEvents:"none"}}/>
+        
         <div style={{fontWeight:700,fontSize:14,marginBottom:14,color:"#1a3a2a"}}>🔑 Réinitialiser</div>
         <div style={{marginBottom:10,textAlign:"left"}}><div style={cL}>UTILISATEUR</div><select value={rf.user} onChange={e=>setRf(x=>({...x,user:e.target.value,err:"",ok:""}))} style={{...cI,width:"100%",marginTop:3}}><option value="">-- Choisir --</option><option value="administrateur">Administrateur</option><option value="visiteur">Visiteur</option></select></div>
         {[{k:"code",l:"CODE DE RÉINITIALISATION",sh:"sc",ph:"Code fourni par l'administrateur"},{k:"np",l:"NOUVEAU MOT DE PASSE",sh:"sp",ph:"Min. 6 caractères"}].map(({k,l,sh,ph})=><div key={k} style={{marginBottom:10,textAlign:"left"}}><div style={cL}>{l}</div><div style={{position:"relative",marginTop:3}}><input type={rf[sh]?"text":"password"} name={k} autoComplete={k==="np"?"new-password":"off"} value={rf[k]} onChange={e=>setRf(x=>({...x,[k]:e.target.value,err:"",ok:""}))} style={{...cI,width:"100%",paddingRight:36}} placeholder={ph}/><button type="button" data-nom="Afficher / masquer le mot de passe" onClick={()=>setRf(x=>({...x,[sh]:!x[sh]}))} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:14,color:"#888"}}>{rf[sh]?"🙈":"👁️"}</button></div></div>)}
