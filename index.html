@@ -60,7 +60,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="1.6.0";
+const APP_VERSION="1.8.0";
 const APP_BUILD="21/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -294,11 +294,68 @@ function SigBlk({header,sigs}){const D="........................................
 function Cfm({title,msg,onOk,onCancel,danger}){return(<div className="mb"><div className="mo"><div style={{fontWeight:800,fontSize:15,marginBottom:12,color:danger?"#c00":"#1a3a2a"}}>{title}</div><div style={{fontSize:13,marginBottom:20,color:"#444"}}>{msg}</div><div style={{display:"flex",gap:10}}><button onClick={onCancel} style={{flex:1,padding:"8px",background:"#eee",border:"none",borderRadius:6,cursor:"pointer",fontWeight:700}}>Annuler</button><button onClick={onOk} style={{flex:1,padding:"8px",background:danger?"#9a2a1a":"#1a3a2a",color:"white",border:"none",borderRadius:6,fontWeight:800,cursor:"pointer"}}>Confirmer</button></div></div></div>);}
 
 // ═══ DIALOG IMPRESSION AVANCÉ ═══
-function PDlg({onClose,rI,rAI,mat,header,sigs,tri,classes}){
+// ═══ CANEVAS : REGISTRE D'APPEL, LISTE NOMINATIVE, CAHIER DES COMPOSITIONS ═══
+// Naissance, parents, téléphone : gardés sur CET appareil seulement, jamais envoyés en ligne
+const PK="gn_prive";
+function lPriv(){try{return JSON.parse(localStorage.getItem(PK))||{};}catch(e){return{};}}
+function sPriv(o){try{localStorage.setItem(PK,JSON.stringify(o));}catch(e){}}
+const NIV=["CP1","CP2","CE1","CE2","CM1","CM2"];
+const nivDe=c=>{const i=BCL.findIndex(b=>String(c).startsWith(b));return i<0?c:`${NIV[i]} (${BCL[i]})`;};
+const DOTS="…………………";
+const sec=v=>v?esc(String(v).toUpperCase()):DOTS;
+const nomC=e=>e?esc(`${e.prenom} ${e.nom}`.toUpperCase()):"";
+const lst=(el,nb,vierge)=>Array.from({length:nb},(_,i)=>vierge?null:el[i]||null);
+const SAUT='<div style="break-after:page"></div>';
+function couv(h,titre){return`<div style="text-align:center;line-height:2;height:175mm"><b>RÉPUBLIQUE DE GUINÉE</b><br><i>${DV}</i><br><img src="${LOGO_A}" style="height:70px"><br>MINISTÈRE DE L'ÉDUCATION NATIONALE, DE L'ALPHABÉTISATION, DE L'ENSEIGNEMENT TECHNIQUE ET DE LA FORMATION PROFESSIONNELLE<br>INSPECTION RÉGIONALE DE L'ÉDUCATION DE ${sec(h.ire)}<br>DIRECTION PRÉFECTORALE DE L'ÉDUCATION DE ${sec(h.dpe??h.ire)}<br>DÉLÉGATION SCOLAIRE DE L'ENSEIGNEMENT ÉLÉMENTAIRE DE ${sec(h.dsee)}<h1 style="margin:18px">${titre}</h1><b>CLASSE : ${esc(nivDe(h.classe))}</b><br>ÉCOLE ÉLÉMENTAIRE DE : ${sec(h.ep)}<br>ANNÉE SCOLAIRE ${esc(h.annee)}</div>`;}
+// Jours du registre : clé = jour JavaScript (1 = lundi … 0 = dimanche)
+const ORDRE=[1,2,3,4,5,6,0],JNOMS=["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
+const JDEF=Object.fromEntries(ORDRE.map(j=>[j,{on:j!==4&&j!==0,l:"DLMMJVS"[j]}]));
+function lJours(){try{return{...JDEF,...JSON.parse(localStorage.getItem("gn_jours"))};}catch(e){return JDEF;}}
+function pRegistre({header:h,sigs,eleves,opts}){
+  const{nb,vierge}=opts;const cfg=lJours();const a=parseInt(h.annee,10);const l=lst(eleves,nb,vierge);
+  const pages=[9,10,11,0,1,2,3,4,5].map(m=>{const an=m>=9?a:a+1;const jours=[];const fin=new Date(an,m+1,0).getDate();
+    let deb=1;if(m===9)while(new Date(an,m,deb).getDay()!==1)deb++;
+    for(let d=deb;d<=fin;d++){const j=new Date(an,m,d).getDay();if(cfg[j].on)jours.push([d,esc(cfg[j].l)]);}
+    const vide="<td></td>".repeat(jours.length+2);const mois=new Date(an,m,1).toLocaleDateString("fr-FR",{month:"long"}).toUpperCase();
+    return`<div style="text-align:center;font-weight:900;margin-bottom:4px">MOIS ${/^[AO]/.test(mois)?"D'":"DE "}${mois} ${an}</div><table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">MATRICULE</th><th rowspan="2">PRÉNOMS ET NOM</th><th colspan="${jours.length}">INDICATION DES ABSENCES</th><th rowspan="2">Abs mois</th><th rowspan="2">Prés eff</th></tr><tr>${jours.map(([d,j])=>`<th style="padding:1px">${j}<br>${d}</th>`).join("")}</tr></thead><tbody>${l.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e?.matricule)}</td><td style="white-space:nowrap;min-width:150px">${nomC(e)}</td>${vide}</tr>`).join("")}<tr><td colspan="3">Prés.</td>${vide}</tr><tr><td colspan="3">Pos.</td>${vide}</tr></tbody></table><div style="font-size:9pt;line-height:1.8;margin-top:6px">Présences possibles du mois : ………… &nbsp; Absences du mois : ………… &nbsp; Présences effectives : …………<br>Taux de fréquentation total : …………<div style="display:flex;justify-content:space-between"><b>Le/La Maître(sse)</b><span>Fait à ${esc(h.lieu||h.ep)||DOTS}, le ……/……/202…</span><b>Le DIRECTEUR<br>${esc(sigs.centre.nom)}</b></div></div>`;});
+  oPW(couv(h,"REGISTRE D'APPEL")+SAUT+pages.join(SAUT),true);
+}
+function pListe({header:h,eleves,opts}){
+  const{nb,vierge}=opts;const pv=lPriv();
+  const rows=lst(eleves,nb,vierge).map((e,i)=>{const p=(e&&pv[h.classe+"#"+e.id])||{};return`<tr><td>${i+1}</td><td>${esc(e?.matricule)}</td><td>${nomC(e)}</td><td>${e?(e.sexe==="F"?"F":"M"):""}</td>${["naiss","lieu","pere","mere","tel"].map(k=>`<td>${esc(k==="naiss"?(p[k]||"").split("-").reverse().join("/"):p[k])}</td>`).join("")}</tr>`;}).join("");
+  oPW(`<div style="display:flex;justify-content:space-between;line-height:1.7"><div>MENA<br>IRE/DPE : ${sec(h.ire)}<br>DSEE : ${sec(h.dsee)}<br>EP : ${sec(h.ep)}<br>NIVEAU : ${esc(nivDe(h.classe))}</div><img src="${LOGO_A}" style="height:60px"><div style="text-align:center"><b>RÉPUBLIQUE DE GUINÉE</b><br>${DV}</div></div><h3 style="text-align:center">LISTE NOMINATIVE — ANNÉE SCOLAIRE ${esc(h.annee)}</h3><table style="font-size:9pt"><thead><tr>${["N°","Matricule","Élève","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone"].map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`,true);
+}
+const DISC=[["LECTURE","Lecture"],["DICTÉE et QUEST","Dictée et Questions"],["RÉDACTION","Rédaction"],["GÉOGRAPHIE","Géographie"],["ÉCRITURE","Écriture"],["HISTOIRE","Histoire"],["CALCUL","Calcul"],["SCIENCES","Sciences"],["R.CHANT","Récitation et Chant"],["ECM","Éducation Civique et Morale"],["DESSIN","Dessin"]];
+function pCahier({header:h,sigs,eleves,mat,opts}){
+  const{nb,vierge}=opts;const l=lst(eleves,nb,vierge);const rg=TR.map(t=>rankEl(eleves,mat,t));
+  const V=x=>x===null||x===undefined?"":fmt(x);
+  const bloc=(e,i)=>{const r=e&&cEl(e,mat);return[0,1,2,3].map(k=>{const t=TR[k],q=t&&e&&rg[k].find(x=>x.id===e.id);
+    return`<tr style="${k===0?"border-top:3px solid #000":""}">${k===0?`<td rowspan="4">${i+1}<br>${esc(e?.matricule)}</td><td rowspan="4">${nomC(e)}</td>`:""}<td>${t?k+1:"Moy"}</td>${DISC.map(([,m])=>`<td>${!e?"":t?esc(e.notes[t]?.[m]):annMat(e,m)}</td>`).join("")}<td>${t&&r?V(r.c[t].total):""}</td><td>${q?q.rang:""}</td><td>${q&&q.c[t].moy!==null?gObs(q.c[t].moy):""}</td>${k===0?`<td rowspan="4"><b>${r?V(r.c.moyAnn):""}</b></td>`:""}</tr>`;}).join("");};
+  const v=t=>`<th style="writing-mode:vertical-rl;transform:rotate(180deg);height:90px">${t}</th>`;
+  const tete=`<thead><tr><th>N° MATRICULE</th><th>PRÉNOMS ET NOM</th>${v("TRIMESTRE")}${DISC.map(([x])=>v(x)).join("")}${v("TOTAL GÉNÉRAL")}${v("RANG")}<th>OBS.</th>${v("MOYENNES ANNUELLES")}</tr></thead>`;
+  const pages=[];for(let i=0;i<l.length;i+=6)pages.push(`<table style="font-size:8pt;text-align:center">${tete}<tbody>${l.slice(i,i+6).map((e,j)=>bloc(e,i+j)).join("")}</tbody></table>`);
+  oPW(couv(h,"CAHIER DES COMPOSITIONS")+SAUT+pages.join(SAUT)+`<div style="display:flex;justify-content:space-between;margin-top:10px"><b>Le/La Chargé(e) de Classe</b><b>Le DIRECTEUR<br>${esc(sigs.centre.nom)}</b></div>`,true);
+}
+function ListeTab({header,eleves,isAdmin,uEl}){
+  const[pv,setPv]=useState(lPriv);
+  const maj=(k,f,v)=>{const n={...lPriv(),[k]:{...lPriv()[k],[f]:v}};sPriv(n);setPv(n);};
+  if(!isAdmin)return<div style={{background:"#fff",padding:20}}>Liste réservée à l'administrateur.</div>;
+  return(<div style={{background:"#fff",borderRadius:8,padding:14,overflowX:"auto"}}>
+    <OHdr header={header} titre="LISTE NOMINATIVE"/>
+    <p style={{fontSize:11}}>Naissance, parents et téléphone restent sur cet appareil ; ils ne sont pas sauvegardés en ligne.</p>
+    {eleves.length===0?<p style={{fontSize:12}}>Saisissez d'abord les élèves dans l'onglet « Saisie ».</p>:
+    <table style={{borderCollapse:"collapse",fontSize:11,width:"100%"}}><thead><tr>{["N°","Matricule","Élève","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone"].map(h=><th key={h} style={{border:"1px solid #000"}}>{h}</th>)}</tr></thead>
+    <tbody>{eleves.map((e,i)=>{const k=header.classe+"#"+e.id,td={border:"1px solid #000",padding:2};return<tr key={e.id}><td style={td}>{i+1}</td><td style={td}><input className="ii" data-nom="Matricule" value={e.matricule||""} onChange={x=>uEl(e.id,"matricule",x.target.value)}/></td><td style={td}>{e.prenom} {e.nom}</td><td style={td}>{e.sexe}</td>
+      {[["naiss","Date de naissance","date"],["lieu","Lieu de naissance"],["pere","Père"],["mere","Mère"],["tel","Téléphone","tel"]].map(([f,l,t])=><td key={f} style={td}><input className="ii" data-nom={l} aria-label={l} type={t||"text"} style={{minWidth:80}} value={pv[k]?.[f]||""} onChange={x=>maj(k,f,x.target.value)}/></td>)}</tr>;})}</tbody></table>}
+  </div>);
+}
+function PDlg({onClose,rI,rAI,mat,header,sigs,tri,classes,eleves}){
   const[type,setType]=useState("saisie");
   const[vierge,setVierge]=useState(false);
   const[nb,setNb]=useState("23");
   const[interl,setInterl]=useState(false);
+  const[jr,setJr]=useState(lJours);
+  const majJ=(j,p)=>{const n={...jr,[j]:{...jr[j],...p}};setJr(n);try{localStorage.setItem("gn_jours",JSON.stringify(n));}catch(e){}};
   const go=()=>{
     // Fiche vierge : ni adresse de l'école, ni lieu, ni date ; l'année scolaire reste
     const hd=vierge?{...header,ire:"",dpe:"",dsee:"",ep:"",lieu:"",vierge:true}:header;
@@ -307,6 +364,9 @@ function PDlg({onClose,rI,rAI,mat,header,sigs,tri,classes}){
     if(type==="saisie")pSaisie({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
     else if(type==="resultats")pResultats({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
     else if(type==="notesmat")pNotesMat({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
+    else if(type==="registre")pRegistre({header:hd,sigs:sg,eleves,opts});
+    else if(type==="liste")pListe({header:hd,eleves,opts});
+    else if(type==="cahier")pCahier({header:hd,sigs:sg,eleves,mat,opts});
     else if(type==="synth")pSynth({header:hd,classes,tri,opts});
     else if(type==="synthann")pSynth({header:hd,classes,tri:"ann",opts});
     else if(type==="matieres")pMoyMat({header:hd,sigs:sg,eleves:rI,mat,opts});
@@ -317,13 +377,14 @@ function PDlg({onClose,rI,rAI,mat,header,sigs,tri,classes}){
     <div style={{marginBottom:12}}>
       <div style={cL}>TYPE DE FICHE</div>
       <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
-        {[{id:"saisie",l:"📋 Fiche de saisie des notes (Paysage)"},{id:"resultats",l:"📄 Résultats trimestriels (Portrait)"},{id:"annuelle",l:"🏆 Résultats fin d'année (Portrait)"},{id:"notesmat",l:"📊 Moyennes annuelles par matière, par élève (Paysage)"},{id:"synth",l:"🏫 Synthèse du trimestre, CP1 à CM2"},{id:"synthann",l:"🏫 Synthèse de fin d'année, CP1 à CM2"}].map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontSize:13}}><input type="radio" name="tp" checked={type===o.id} onChange={()=>setType(o.id)}/>{o.l}</label>)}
+        {[{id:"saisie",l:"📋 Fiche de saisie des notes (Paysage)"},{id:"resultats",l:"📄 Résultats trimestriels (Portrait)"},{id:"annuelle",l:"🏆 Résultats fin d'année (Portrait)"},{id:"notesmat",l:"📊 Moyennes annuelles par matière, par élève (Paysage)"},{id:"registre",l:"📅 Registre d'appel, octobre à juin"},{id:"liste",l:"🪪 Liste nominative"},{id:"cahier",l:"📘 Cahier des compositions"},{id:"synth",l:"🏫 Synthèse du trimestre, CP1 à CM2"},{id:"synthann",l:"🏫 Synthèse de fin d'année, CP1 à CM2"}].map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontSize:13}}><input type="radio" name="tp" checked={type===o.id} onChange={()=>setType(o.id)}/>{o.l}</label>)}
       </div>
     </div>
     <div style={{display:"flex",gap:14,flexWrap:"wrap",marginBottom:12}}>
       <label style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer",fontSize:13}}><input type="checkbox" checked={vierge} onChange={e=>setVierge(e.target.checked)}/>Page vierge</label>
       <label style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer",fontSize:13}}><input type="checkbox" checked={interl} onChange={e=>setInterl(e.target.checked)}/>Interlignes (écriture manuelle)</label>
     </div>
+    {type==="registre"&&<div style={{marginBottom:12}}><div style={cL}>JOURS DU REGISTRE (cocher, renommer)</div>{ORDRE.map(j=><div key={j} style={{display:"flex",alignItems:"center",gap:8,fontSize:13,marginTop:4}}><label style={{width:110}}><input type="checkbox" checked={jr[j].on} onChange={e=>majJ(j,{on:e.target.checked})}/> {JNOMS[j]}</label><input aria-label={"Nom affiché : "+JNOMS[j]} maxLength={4} value={jr[j].l} onChange={e=>majJ(j,{l:e.target.value})} style={{...cI,width:60,textAlign:"center"}}/></div>)}</div>}
     {vierge?<div style={{marginBottom:16}}><div style={cL}>NOMBRE DE LIGNES DU CANEVAS VIERGE</div><input type="number" min={1} max={150} value={nb} onChange={e=>setNb(e.target.value)} style={{...cI,width:80,textAlign:"center",marginTop:6}}/></div>
     :<div style={{fontSize:12,color:"#666",marginBottom:16}}>Une ligne par élève saisi ({rI.length}), une seule ligne s'il n'y en a aucun.</div>}
     <div style={{display:"flex",gap:8}}>
@@ -664,7 +725,7 @@ function App(){
   const uEl=useCallback((id,f,v)=>sEl(p=>p.map(e=>e.id===id?{...e,[f]:v}:e)),[sEl]);
   const uNote=useCallback((id,t,m,v)=>sEl(p=>p.map(e=>e.id!==id?e:{...e,notes:{...e.notes,[t]:{...e.notes[t],[m]:v}}})),[sEl]);
   const addEl=useCallback(()=>{const d=eleves[eleves.length-1];if(d&&!(d.prenom||"").trim()&&!(d.nom||"").trim())return;const id=nextId||(Math.max(0,...eleves.map(e=>e.id))+1);sEl(p=>[...p,mEl(id)]);setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],nextId:(s.classesData[aCl]?.nextId||1)+1}}}));},[nextId,eleves,sEl,aCl]);
-  const rmEl=useCallback((id)=>sEl(p=>p.filter(e=>e.id!==id)),[sEl]);
+  const rmEl=useCallback((id)=>{const o=lPriv();delete o[header.classe+"#"+id];sPriv(o);sEl(p=>p.filter(e=>e.id!==id));},[sEl,header.classe]);
   const saveMat=(nm)=>{setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],matieres:nm}}}));setUnsaved(true);setShowMat(false);notify("✅ Matières mises à jour !");};
   const addCl=(nom)=>{if(!nom.trim()||appState.availableClasses.includes(nom.trim())){notify("Classe existante ou vide.","#c05a00");return;}const n=nom.trim();setAppState(s=>({...s,availableClasses:[...s.availableClasses,n],classesData:{...s.classesData,[n]:mCl(n)}}));setAClR(n);notify(`✅ Classe "${n}" ajoutée !`);};
   const delCl=(nom)=>{if(appState.availableClasses.length<=1){notify("Impossible de supprimer la dernière classe.","#c00");return;}const rem=appState.availableClasses.filter(c=>c!==nom);setAppState(s=>{const cd2={...s.classesData};delete cd2[nom];return{...s,availableClasses:rem,classesData:cd2};});if(aCl===nom)setAClR(rem[0]);notify(`Classe "${nom}" supprimée.`,"#c05a00");};
@@ -695,7 +756,7 @@ function App(){
     {updBar}
     {notif&&<div style={{position:"fixed",top:8,left:"50%",transform:"translateX(-50%)",background:notif.color,color:"#fff",padding:"9px 20px",borderRadius:8,fontWeight:700,zIndex:9999,boxShadow:"0 2px 12px rgba(0,0,0,.25)",fontSize:13,maxWidth:"92vw",textAlign:"center"}}>{notif.msg}</div>}
 
-    {showPD&&<PDlg onClose={()=>setShowPD(false)} rI={rI} rAI={rAI} mat={matieres} header={header} sigs={sigs} tri={aTri} classes={appState.classesData}/>}
+    {showPD&&<PDlg onClose={()=>setShowPD(false)} rI={rI} rAI={rAI} mat={matieres} header={header} sigs={sigs} tri={aTri} classes={appState.classesData} eleves={eI}/>}
     {showCP&&<CPwdDlg credentials={creds} setCredentials={setCreds} session={session} onClose={()=>setShowCP(false)} notify={notify}/>}
     {showRC&&<Cfm title="⚠️ Réinitialiser la classe ?" danger msg={`Effacer tous les élèves et notes de "${aCl}" ?`} onOk={()=>{setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:mCl(aCl)}}));setShowRC(false);notify("🔄 Classe réinitialisée.","#c05a00");}} onCancel={()=>setShowRC(false)}/>}
     {showCM&&<ClsDlg availableClasses={appState.availableClasses} onAdd={addCl} onDelete={delCl} onClose={()=>setShowCM(false)}/>}
@@ -714,7 +775,7 @@ function App(){
         {TR.map(t=><option key={t} value={t} style={{background:"#1a3a2a"}}>{t} Tri.</option>)}
       </select>
       <div style={{display:"flex",gap:3}}>
-        {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
+        {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"},{id:"liste",l:"🪪 Liste"}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
       </div>
       <div style={{display:"flex",gap:3,flexWrap:"wrap",marginLeft:"auto"}}>
         {isA&&<button className="ab" data-nom="Enregistrer" onClick={mSave} style={{background:unsaved?"#f5c842":"#4a7a2a",color:unsaved?"#1a1208":"#fff"}}>💾{unsaved?"●":""}</button>}
@@ -786,6 +847,7 @@ function App(){
 
       {aTab==="annuelle"&&<AnnTab header={header} sigs={sigs} ranked={rAI} stats={stAI}/>}
 
+      {aTab==="liste"&&<ListeTab key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
       {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={eI} matieres={matieres} isAdmin={isA} uEl={uEl}/>}
     </div>
 
