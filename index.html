@@ -55,7 +55,7 @@ const TR=["1er","2ème","3ème"];
 const DV="Travail - Justice - Solidarité";
 const BCL=["1ère Année","2ème Année","3ème Année","4ème Année","5ème Année","6ème Année"];
 const CDC={admin:{password:"Admin@2025",role:"admin"},visiteur:{password:"Visit@2025",role:"visiteur"}};
-const RCC={admin:"RESET-ADMIN-2025",visiteur:"RESET-VISIT-2025"};
+const RCC={admin:"RESET-ADMIN",visiteur:"RESET-VISIT"};
 const SK="gn_v10";
 
 const isCP=cl=>CCP.includes(cl.replace(/\s+[A-Z]+$/,"").trim());
@@ -126,6 +126,19 @@ function pAnnuelle({header,sigs,ranked,mat,opts={}}){
   const st=cStat(vierge?[]:ranked.slice(0,nb),mat,"1er","ann");
   oPW(`${bHdr(header)}${bTit("RÉSULTATS DES ÉVALUATIONS DE FIN D'ANNÉE",header.annee)}<table><thead><tr><th rowspan="2">N°</th><th rowspan="2">Rang</th><th rowspan="2" style="width:22%">Prénoms</th><th rowspan="2" style="width:20%">NOM</th><th colspan="3" style="background:#e4ede4">Moyenne</th><th rowspan="2">Total notes</th><th rowspan="2">Moyenne</th><th rowspan="2">Obs.</th></tr><tr><th style="background:#e4ede4">1er Tri</th><th style="background:#e4ede4">2e Tri</th><th style="background:#e4ede4">3e Tri</th></tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,false);
 }
+function cMat(eleves,mat){
+  const avg=(m,t)=>{const v=eleves.map(e=>(e.notes[t]||{})[m]).filter(x=>x!==""&&x!==undefined&&x!==null&&!isNaN(Number(x))).map(Number);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
+  const mn=l=>{const v=l.filter(x=>x!==null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
+  const rows=mat.map(m=>{const t=TR.map(x=>avg(m,x));return{m,t,ann:mn(t)};});
+  return{rows,gen:{t:TR.map((_,i)=>mn(rows.map(r=>r.t[i]))),ann:mn(rows.map(r=>r.ann))}};
+}
+function pMoyMat({header,sigs,eleves,mat,opts={}}){
+  const{vierge=false}=opts;const d=vierge?cMat([],mat):cMat(eleves,mat);
+  const c=v=>v===null||vierge?"":fmt(v);
+  const rows=d.rows.map((r,i)=>`<tr><td style="text-align:center">${i+1}</td><td>${r.m}</td>${r.t.map(v=>`<td style="text-align:center">${c(v)}</td>`).join("")}<td style="text-align:center;font-weight:700">${c(r.ann)}</td><td style="text-align:center;font-size:9pt">${vierge?"":gObs(r.ann)}</td></tr>`).join("");
+  const gen=`<tr style="font-weight:900;background:#efefef"><td colspan="2" style="text-align:center">MOYENNE GÉNÉRALE</td>${d.gen.t.map(v=>`<td style="text-align:center">${c(v)}</td>`).join("")}<td style="text-align:center">${c(d.gen.ann)}</td><td style="text-align:center;font-size:9pt">${vierge?"":gObs(d.gen.ann)}</td></tr>`;
+  oPW(`${bHdr(header)}<div style="text-align:center;margin:8px 0 6px"><div style="font-weight:900;font-size:12pt">MOYENNES PAR MATIÈRE</div><div style="font-size:10pt">ANNÉE SCOLAIRE : <b>${header.annee}</b></div></div><table><thead><tr><th>N°</th><th style="width:34%">Matières</th><th>1er Trimestre</th><th>2e Trimestre</th><th>3e Trimestre</th><th>Moyenne annuelle</th><th>Obs.</th></tr></thead><tbody>${rows}${gen}</tbody></table>${bSig(header,sigs)}`,true);
+}
 function expXls(ranked,header,tri,mat){
   const tab="\t",nl="\n";let s=`${header.mepu}${tab}IRE: ${header.ire}${tab}DSEE: ${header.dsee}${tab}${tab}RÉPUBLIQUE DE GUINÉE${tab}${DV}${nl}EP: ${header.ep}${tab}CLASSE: ${header.classe}${nl}RÉSULTATS DU ${tri.toUpperCase()} TRIMESTRE${nl}ANNÉE: ${header.annee}${nl}${nl}`;
   s+=["N°","Rang","Prénoms","NOM","Sexe",...mat,"Total","Moy T1","Moy T2","Moy T3","Tot Moy","Moy Ann","Admis","Observation"].join(tab)+nl;
@@ -135,7 +148,7 @@ function expXls(ranked,header,tri,mat){
 
 // ═══ ÉTAT INITIAL ═══
 const mEl=id=>({id,prenom:"",nom:"",sexe:"M",notes:{"1er":{},"2ème":{},"3ème":{}}});
-const mHdr=(cl="1ère Année A")=>({mepu:"MEPU-A",ire:"Mamou",dsee:"Boulliwel",ep:"",classe:cl,annee:"2025 - 2026",lieu:"Boulliwel"});
+const mHdr=(cl="1ère Année A")=>({mepu:"MEPU-A",ire:"Mamou",dsee:"Boulliwel",ep:"",classe:cl,annee:"2026 - 2027",lieu:"Boulliwel"});
 const mSig=()=>({gauche:{titre:"Vu le DSEE",nom:""},centre:{titre:"Vu le Directeur",nom:""},droite:{titre:"Chargé(e) de cours",nom:""}});
 const mCl=cl=>({header:mHdr(cl),sigs:mSig(),eleves:[mEl(1)],nextId:2,matieres:getMD(cl)});
 function bDef(){const dc=["1ère Année A","2ème Année A","3ème Année A"];const cd={};dc.forEach(cl=>{cd[cl]=mCl(cl);});return{classesData:cd,credentials:CDC,availableClasses:dc};}
@@ -167,6 +180,7 @@ function PDlg({onClose,rI,rAI,mat,header,sigs,tri}){
     const opts={nb:Number(nb)||20,interl,vierge};
     if(type==="saisie")pSaisie({header,sigs,ranked:rI,mat,tri,opts});
     else if(type==="resultats")pResultats({header,sigs,ranked:rI,mat,tri,opts});
+    else if(type==="matieres")pMoyMat({header,sigs,eleves:rI,mat,opts});
     else pAnnuelle({header,sigs,ranked:rAI,mat,opts});
   };
   return(<div className="mb"><div className="mo" style={{maxWidth:490}}>
@@ -174,7 +188,7 @@ function PDlg({onClose,rI,rAI,mat,header,sigs,tri}){
     <div style={{marginBottom:12}}>
       <div style={cL}>TYPE DE FICHE</div>
       <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:6}}>
-        {[{id:"saisie",l:"📋 Fiche de saisie des notes (Paysage)"},{id:"resultats",l:"📄 Résultats trimestriels (Portrait)"},{id:"annuelle",l:"🏆 Résultats fin d'année (Portrait)"}].map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontSize:13}}><input type="radio" name="tp" checked={type===o.id} onChange={()=>setType(o.id)}/>{o.l}</label>)}
+        {[{id:"saisie",l:"📋 Fiche de saisie des notes (Paysage)"},{id:"resultats",l:"📄 Résultats trimestriels (Portrait)"},{id:"annuelle",l:"🏆 Résultats fin d'année (Portrait)"},{id:"matieres",l:"📊 Moyennes par matière (Paysage)"}].map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontSize:13}}><input type="radio" name="tp" checked={type===o.id} onChange={()=>setType(o.id)}/>{o.l}</label>)}
       </div>
     </div>
     <div style={{display:"flex",gap:14,flexWrap:"wrap",marginBottom:12}}>
@@ -419,6 +433,38 @@ function AnnTab({header,sigs,ranked,stats}){
   </div>);
 }
 
+// ═══ ONGLET MOYENNES PAR MATIÈRE ═══
+function MoyMatTab({header,sigs,eleves,matieres}){
+  const d=useMemo(()=>cMat(eleves,matieres),[eleves,matieres]);
+  const c=v=>v!==null?fmt(v):"";
+  return(<div style={{background:"#fff",borderRadius:8,padding:"16px 14px",boxShadow:"0 2px 12px rgba(0,0,0,.1)",maxWidth:820,margin:"0 auto"}}>
+    <OHdr header={header} titre="MOYENNES PAR MATIÈRE"/>
+    {matieres.length===0?<div style={{textAlign:"center",padding:"30px",color:"#888",fontSize:13}}>Aucune matière définie.</div>
+    :<table style={{borderCollapse:"collapse",width:"100%",fontSize:11,marginTop:10}}>
+      <thead><tr>
+        <th style={thP}>N°</th><th style={{...thP,width:"32%"}}>Matières</th>
+        {TR.map(t=><th key={t} style={{...thP,background:"#e4ede4"}}>{t==="1er"?"1er":t.replace("ème","e")} Trimestre</th>)}
+        <th style={{...thP,background:"#b8d8b8"}}>Moyenne annuelle</th><th style={thP}>Obs.</th>
+      </tr></thead>
+      <tbody>{d.rows.map((r,i)=><tr key={r.m} style={{background:i%2===0?"#fff":"#f7f9f7"}}>
+        <td style={{...tdP,textAlign:"center"}}>{i+1}</td>
+        <td style={{...tdP,fontWeight:600}}>{r.m}</td>
+        {r.t.map((v,k)=><td key={k} style={{...tdP,textAlign:"center"}}>{c(v)}</td>)}
+        <td style={{...tdP,textAlign:"center",fontWeight:900}}>{c(r.ann)}</td>
+        <td style={{...tdP,fontSize:10}}>{gObs(r.ann)}</td>
+      </tr>)}
+      <tr style={{background:"#efefef",fontWeight:900}}>
+        <td style={{...tdP,textAlign:"center"}} colSpan={2}>MOYENNE GÉNÉRALE</td>
+        {d.gen.t.map((v,k)=><td key={k} style={{...tdP,textAlign:"center"}}>{c(v)}</td>)}
+        <td style={{...tdP,textAlign:"center"}}>{c(d.gen.ann)}</td>
+        <td style={{...tdP,fontSize:10}}>{gObs(d.gen.ann)}</td>
+      </tr></tbody>
+    </table>}
+    <div style={{fontSize:10,color:"#888",marginTop:6}}>Moyenne de la classe dans chaque matière, calculée sur les élèves ayant une note.</div>
+    <SigBlk header={header} sigs={sigs}/>
+  </div>);
+}
+
 // ═══ APP PRINCIPALE ═══
 function App(){
   const[session,setSession]=useState(()=>{try{const s=sessionStorage.getItem("gn_sess");return s?JSON.parse(s):null;}catch{return null;}});
@@ -530,7 +576,7 @@ function App(){
         {TR.map(t=><option key={t} value={t} style={{background:"#1a3a2a"}}>{t} Tri.</option>)}
       </select>
       <div style={{display:"flex",gap:3}}>
-        {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
+        {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
       </div>
       <div style={{display:"flex",gap:3,flexWrap:"wrap",marginLeft:"auto"}}>
         {isA&&<button className="ab" onClick={mSave} style={{background:unsaved?"#f5c842":"#4a7a2a",color:unsaved?"#1a1208":"#fff"}}>💾{unsaved?"●":""}</button>}
@@ -601,6 +647,8 @@ function App(){
       </div>}
 
       {aTab==="annuelle"&&<AnnTab header={header} sigs={sigs} ranked={rAI} stats={stAI}/>}
+
+      {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={eI} matieres={matieres}/>}
     </div>
 
     {/* BOUTON RETOUR */}
