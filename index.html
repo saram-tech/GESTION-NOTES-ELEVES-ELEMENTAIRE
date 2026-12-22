@@ -195,7 +195,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.10.2";
+const APP_VERSION="2.12.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -675,12 +675,23 @@ function AgesTab({header,eleves,isAdmin,uEl}){
 // Informations communes à toute l'école : saisies une fois, reprises dans toutes les classes
 const COMMUN=["mepu","ire","dpe","dsee","ep","lieu"];
 const partout=(cd,fn)=>Object.fromEntries(Object.entries(cd).map(([k,c])=>[k,fn(c)]));
+// ═══ MATRICULES : un seul élève par matricule, toutes classes confondues ═══
+const cleMat=m=>String(m||"").replace(/\s+/g,"").toUpperCase();
+let chercheMat=()=>""; // renvoie le détenteur d'un matricule ; renseigné par l'application
+// Champ validé quand on le quitte : une valeur refusée remet l'ancienne
+function Champ({value,valide,onCommit,...p}){
+  const[v,setV]=useState(null);
+  const finir=()=>{if(v===null)return;const n=v.trim();setV(null);if(n===String(value||""))return;const m=valide&&valide(n);if(m){window.alert(m);return;}onCommit(n);};
+  return<input {...p} value={v===null?value||"":v} onChange={e=>setV(e.target.value)} onBlur={finir} onKeyDown={e=>{if(e.key==="Enter")finir();}}/>;
+}
+const refusMat=id=>m=>{const q=m&&chercheMat(m,id);return q?`Matricule ${m} refusé : il appartient déjà à ${q}.`:"";};
+
 // ═══ IMPORT DES MATRICULES (Excel, Word, CSV, texte) ═══
 const mots=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z]+/g," ").trim().split(" ").sort().join(" ");
 async function lireLignes(file){
   const ext=file.name.split(".").pop().toLowerCase();
   const deHtml=h=>{const d=new DOMParser().parseFromString(h,"text/html");const tr=[...d.querySelectorAll("tr")].map(r=>[...r.cells].map(c=>c.textContent.trim()));return tr.length?tr:[...d.querySelectorAll("p,li")].map(p=>p.textContent.split(/\t|;/).map(x=>x.trim()));};
-  if(ext==="xlsx"){const wb=new window.ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const r=[];wb.eachSheet(ws=>ws.eachRow(row=>{const c=[];row.eachCell({includeEmpty:true},x=>c.push(String(x.text??"").trim()));r.push(c);}));return r;}
+  if(ext==="xlsx"){const wb=new window.ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const r=[];wb.eachSheet(ws=>ws.eachRow(row=>{const c=[];row.eachCell({includeEmpty:true},x=>c.push(x.value instanceof Date?x.value.toISOString().slice(0,10):String(x.text??"").trim()));r.push(c);}));return r;}
   if(ext==="docx")return deHtml((await window.mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()})).value);
   const t=await file.text();
   if(/<(table|html)/i.test(t))return deHtml(t);
@@ -706,16 +717,17 @@ function associer(lus,eleves){
   const ok=[],non=[],vus=new Set();
   lus.forEach((l,i)=>{const c=ordre?[libres[i]].filter(x=>x):eleves.filter(e=>mots(e.prenom+" "+e.nom)===mots(l.nom));const e=c[0];
     if(e&&e.matricule===l.mat)return;
-    const motif=c.length===0?"élève introuvable":c.length>1?"plusieurs élèves portent ce nom":pris.has(l.mat)||vus.has(e.id)?"matricule ou élève en double":"";
+    const autre=chercheMat(l.mat,e&&e.id);
+    const motif=autre&&c.length<2?"matricule déjà utilisé par "+autre:c.length===0?"élève introuvable":c.length>1?"plusieurs élèves portent ce nom":pris.has(l.mat)||vus.has(e.id)?"matricule ou élève en double":"";
     if(motif)non.push({...l,motif});else{ok.push({e,mat:l.mat});pris.add(l.mat);vus.add(e.id);}});
   return{ok,non,ordre};
 }
-function ImportMat({eleves,uEl}){
+function ImportMat({eleves,uEl,addMany}){
   const[r,setR]=useState(null);const[err,setErr]=useState("");
   const[camera,setCamera]=useState(false);const[lecture,setLecture]=useState(false);const[txt,setTxt]=useState(null);
   const photo=async file=>{setErr("");setLecture(true);
     try{const l=lignesPhoto(await lirePhoto(file));if(!l)throw new Error("Rien de lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);}catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
-  const apercu=()=>{const lus=txt.split("\n").filter(l=>!l.trim().startsWith("#")).map(l=>{const[mat="",prenom="",nom=""]=l.split(";").map(x=>x.trim());return{mat:mat.replace(/\s+/g,"").toUpperCase(),nom:(prenom+" "+nom).trim()};}).filter(x=>/\d/.test(x.mat));
+  const apercu=()=>{const lus=txt.split("\n").filter(l=>!l.trim().startsWith("#")).map(l=>{const[mat="",prenom="",nom=""]=l.split(";").map(x=>x.trim());return{mat:mat.replace(/\s+/g,"").toUpperCase(),prenom,famille:nom,nom:(prenom+" "+nom).trim()};}).filter(x=>/\d/.test(x.mat));
     if(!lus.length){setErr("Aucune ligne avec un matricule. Format : Matricule;Prénoms;Nom");return;}setErr("");setTxt(null);setR(associer(lus,eleves));};
   const choisir=async ev=>{const file=ev.target.files[0];ev.target.value="";if(!file)return;setErr("");
     try{const lus=extraire(await lireLignes(file));if(!lus.length)throw new Error("Aucun matricule trouvé dans ce document.");setR(associer(lus,eleves));}catch(e){setErr(e.message);}};
@@ -733,40 +745,55 @@ function ImportMat({eleves,uEl}){
       <p style={{fontSize:12}}>{r.ok.length} matricule(s) à enregistrer</p>
       {r.ok.map(x=><div key={x.e.id} style={{fontSize:12}}>{x.e.prenom} {x.e.nom} : <b>{x.mat}</b>{x.e.matricule?` (remplace ${x.e.matricule})`:""}</div>)}
       {r.non.length>0&&<div style={{fontSize:12,color:"#c00",marginTop:8}}>Non importés ({r.non.length}){r.non.map((x,i)=><div key={i}>{x.nom||"(sans nom)"} {x.mat} : {x.motif}</div>)}</div>}
+      {(()=>{const nv=r.non.filter(x=>x.motif==="élève introuvable"&&x.prenom&&x.famille);return nv.length>0&&<button className="ab" style={{width:"100%",marginTop:8,background:"#3a5a8a",color:"#fff"}} onClick={()=>{addMany(nv.map(x=>({prenom:x.prenom,nom:x.famille,mat:x.mat})));r.ok.forEach(x=>uEl(x.e.id,"matricule",x.mat));setR(null);}}>Inscrire les {nv.length} élève(s) absents de la classe</button>;})()}
       <div style={{display:"flex",gap:8,marginTop:12}}><button className="ab" style={{flex:1}} onClick={()=>setR(null)}>Annuler</button><button className="ab" disabled={!r.ok.length} style={{flex:2,background:"#1a3a2a",color:"#fff"}} onClick={()=>{r.ok.forEach(x=>uEl(x.e.id,"matricule",x.mat));setR(null);}}>Enregistrer les matricules</button></div>
     </div></div>}
   </div>);
 }
 // ═══ IMPORT D'UNE LISTE D'ÉLÈVES : N°, Matricule, Prénoms, Nom (Sexe facultatif) ═══
+// Informations facultatives d'une liste : [clé, titre de colonne reconnu]
+const PLUS=[["naiss",/date.*naiss|^n[ée]\(?e?\)?\s+le$|^naissance$/i],["lieu",/lieu/i],["pere",/p[èe]re/i],["mere",/m[èe]re/i],["tel",/t[ée]l|contact|phone/i],["red",/redoubl/i]];
+const NOMS_PLUS={naiss:"Né(e) le",lieu:"Lieu",pere:"Père",mere:"Mère",tel:"Tél.",red:"Redoubl."};
+// JJ/MM/AAAA ou AAAA-MM-JJ ; une date impossible reste vide
+function lireDate(v){
+  let m=String(v||"").trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/),a,mo,j;
+  if(m){[,j,mo,a]=m;}else{m=String(v||"").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return"";[,a,mo,j]=m;}
+  const d=new Date(Date.UTC(+a,mo-1,+j));return d.getUTCMonth()===mo-1&&d.getUTCDate()===+j?d.toISOString().slice(0,10):"";
+}
+function infosPlus(brut){
+  const r={};PLUS.forEach(([k])=>{const v=String(brut[k]||"").trim();const x=k==="naiss"?lireDate(v):k==="red"?(/^[0-6]$/.test(v)?Number(v):0):v;if(x)r[k]=x;});return r;
+}
 function extraireListe(lignes){
   let col=null;const res=[];
   for(const brut of lignes){
     const c=brut.map(x=>String(x||"").trim());const k=re=>c.findIndex(x=>re.test(x));
-    const h={mat:k(/matric/i),pre:k(/^pr[ée]noms?$/i),nom:k(/^noms?$/i),tout:k(/pr[ée]noms?\s*(et|&)\s*noms?|[ée]l[èe]ve/i),sexe:k(/^(sexe|genre)$/i)};
+    const h={mat:k(/matric/i),pre:k(/^pr[ée]noms?$/i),nom:k(/^noms?$/i),tout:k(/pr[ée]noms?\s*(et|&)\s*noms?|[ée]l[èe]ve/i),sexe:k(/^(sexe|genre)$/i)};PLUS.forEach(([n,re])=>{h[n]=k(re);});
     if((h.pre>=0&&h.nom>=0)||h.tout>=0){if(!col)res.length=0;col=h;continue;}
-    let mat="",prenom="",nom="",sexe="";
-    if(col){mat=c[col.mat]||"";sexe=c[col.sexe]||"";
+    let mat="",prenom="",nom="",sexe="";const brutPlus={};
+    if(col){mat=c[col.mat]||"";sexe=c[col.sexe]||"";PLUS.forEach(([n])=>{brutPlus[n]=c[col[n]];});
       if(col.tout>=0){const m=(c[col.tout]||"").split(/\s+/);nom=m.length>1?m.pop():"";prenom=m.join(" ");}else{prenom=c[col.pre]||"";nom=c[col.nom]||"";}}
-    else{const t=[...c];if(/^\d{1,3}[.)]?$/.test(t[0]))t.shift();if(t.length>2&&(t[0]===""||/\d/.test(t[0])))mat=t.shift();[prenom="",nom="",sexe=""]=t;}
+    else{const t=[...c];if(/^\d{1,3}[.)]?$/.test(t[0]))t.shift();if(t.length>2&&(t[0]===""||/\d/.test(t[0])))mat=t.shift();[prenom="",nom="",sexe=""]=t;PLUS.forEach(([n],j)=>{brutPlus[n]=t[3+j];});}
     if(!/[a-zà-ÿ]/i.test(prenom+nom))continue;
-    res.push({mat,prenom,nom:majNom(nom),sexe:/^f/i.test(sexe)?"F":/^[mg]/i.test(sexe)?"M":""});
+    res.push({mat,prenom,nom:majNom(nom),sexe:/^f/i.test(sexe)?"F":/^[mg]/i.test(sexe)?"M":"",infos:infosPlus(brutPlus)});
   }
   return res;
 }
 // Écarte les doublons ; un élève déjà saisi sans matricule reçoit celui de la liste
 function preparer(lus,eleves){
-  const connus=eleves.filter(e=>e.prenom||e.nom).map(e=>({id:e.id,n:mots(e.prenom+" "+e.nom),mat:e.matricule||""}));
-  return lus.map(l=>{const n=mots(l.prenom+" "+l.nom);let etat="nouveau",id=null;
+  const connus=eleves.filter(e=>e.prenom||e.nom).map(e=>({id:e.id,n:mots(e.prenom+" "+e.nom),mat:e.matricule||"",fiche:e}));
+  return lus.map(l=>{l={...l,mat:cleMat(l.mat)};const n=mots(l.prenom+" "+l.nom);let etat="nouveau",id=null;
     const meme=connus.find(e=>e.n===n&&(!e.mat||!l.mat||e.mat===l.mat));
-    if(meme){if(meme.id&&!meme.mat&&l.mat&&!connus.some(e=>e.mat===l.mat)){etat="matricule ajouté";id=meme.id;meme.mat=l.mat;}else etat="déjà présent";}
-    else if(l.mat&&connus.some(e=>e.mat===l.mat))etat="matricule déjà utilisé";
+    if(meme){const ajoutMat=meme.id&&!meme.mat&&l.mat&&!chercheMat(l.mat,meme.id)&&!connus.some(e=>e.mat===l.mat);
+      const infos=meme.id?Object.fromEntries(Object.entries(l.infos||{}).filter(([k])=>!meme.fiche[k])):{};
+      if(ajoutMat||Object.keys(infos).length){etat=Object.keys(infos).length?"cases vides complétées":"matricule ajouté";id=meme.id;if(ajoutMat)meme.mat=l.mat;l={...l,mat:ajoutMat?l.mat:"",infos};meme.id=null;}else etat="déjà présent";}
+    else if(l.mat&&(chercheMat(l.mat)||connus.some(e=>e.mat===l.mat)))etat="matricule déjà utilisé";
     else connus.push({n,mat:l.mat});
     return{...l,etat,id};});
 }
 async function modele(){
   if(!window.ExcelJS){alert("Modèle indisponible : vérifiez la connexion internet.");return;}
-  const wb=new window.ExcelJS.Workbook(),ws=wb.addWorksheet("Élèves");ws.addRow(["N°","Matricule","Prénoms","Nom","Sexe"]).font={bold:true};
-  [6,16,30,20,8].forEach((w,i)=>{ws.getColumn(i+1).width=w;});ws.getColumn(2).numFmt="@";
+  const wb=new window.ExcelJS.Workbook(),ws=wb.addWorksheet("Élèves");ws.addRow(["N°","Matricule","Prénoms","Nom","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone","Redoublements"]).font={bold:true};
+  [6,16,30,20,8,18,20,26,26,16,14].forEach((w,i)=>{ws.getColumn(i+1).width=w;});[2,6,10].forEach(i=>{ws.getColumn(i).numFmt="@";});
   sauver(new Blob([await wb.xlsx.writeBuffer()]),"modele_liste_eleves.xlsx");
 }
 // ═══ PHOTO D'UNE LISTE : lecture du texte (OCR) puis correction avant import ═══
@@ -805,7 +832,11 @@ function chargerOCR(){
   if(window.Tesseract)return Promise.resolve();
   return new Promise((ok,ko)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";x.onload=ok;x.onerror=()=>{x.remove();ko(new Error("Lecture de photo indisponible : vérifiez la connexion internet."));};document.head.appendChild(x);});
 }
-async function lirePhoto(file){
+function lirePhoto(file){
+  let t;const limite=new Promise((ok,ko)=>{t=setTimeout(()=>ko(new Error("La lecture prend trop de temps : vérifiez la connexion internet, puis réessayez.")),120000);});
+  return Promise.race([lireTexte(file),limite]).finally(()=>clearTimeout(t));
+}
+async function lireTexte(file){
   await chargerOCR();const w=await window.Tesseract.createWorker("fra");
   try{await w.setParameters({tessedit_pageseg_mode:"6"});const{data}=await w.recognize(file,{rotateAuto:true});return rangees(data);}finally{await w.terminate();}
 }
@@ -821,18 +852,19 @@ function CameraDlg({onPhoto,onClose,titre="Photographier une liste"}){
       video.current.srcObject=flux;await video.current.play();setPret(true);
       piste.current=flux.getVideoTracks()[0];
       if(piste.current.getCapabilities&&piste.current.getCapabilities().torch){setALampe(true);if(localStorage.getItem("gn_lampe")!=="non")eclairer(true);}
-    }catch(e){setErr(e&&e.name==="NotAllowedError"?"Accès à la caméra refusé. Autorisez la caméra pour ce site dans le navigateur, puis réessayez.":"Caméra indisponible sur cet appareil. Choisissez plutôt une photo.");}})();
+    }catch(e){setErr((e&&e.name==="NotAllowedError"?"Accès à la caméra refusé. Autorisez la caméra pour ce site dans le navigateur, puis réessayez.":"Caméra indisponible sur cet appareil. Choisissez plutôt une photo.")+" [Code : "+((e&&e.name)||"inconnu")+" · "+location.protocol.replace(":","")+" · v"+APP_VERSION+"]");}})();
     return()=>{fini=true;flux&&flux.getTracks().forEach(t=>t.stop());};},[]);
   const prendre=()=>{const v=video.current,c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>{if(b){onClose();onPhoto(b);}},"image/jpeg",.92);};
   return(<div className="mb"><div className="mo" role="dialog" aria-label="Caméra">
     <b>{titre}</b>
     {err?<div role="alert" style={{color:"#c00",fontSize:13,margin:"10px 0"}}>{err}</div>:<video ref={video} autoPlay muted playsInline onPlaying={()=>setPret(true)} style={{display:"block",width:"100%",maxHeight:"60vh",background:"#000",borderRadius:6,margin:"10px 0"}}/>}
     {aLampe?<button className="ab" aria-pressed={lampe} onClick={basculer} style={{width:"100%",marginBottom:8,background:lampe?"#f5c842":"#555",color:lampe?"#1a1208":"#fff"}}>{lampe?"🔦 Éteindre la lampe":"🔦 Allumer la lampe"}</button>:pret&&<div style={{fontSize:11,color:"#666",marginBottom:8}}>La lampe n'est pas disponible avec cette caméra ou ce navigateur.</div>}
-    {!pret&&!err&&<p role="status" style={{fontSize:12,color:"#c05a00"}}>Démarrage de la caméra… Autorisez-la si le téléphone le demande. Si le bouton reste gris, touchez « Photo haute qualité ».</p>}
+    {!pret&&!err&&<p role="status" style={{fontSize:12,color:"#c05a00"}}>Démarrage de la caméra… Autorisez-la si le téléphone le demande. Sinon, touchez « Ouvrir l'appareil photo ».</p>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="ab" style={{flex:1}} onClick={onClose}>Annuler</button>
-      <label className="ab" style={{flex:1,textAlign:"center",cursor:"pointer"}}>📸 Photo haute qualité<input type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>
+      {pret&&!err&&<label className="ab" style={{flex:1,textAlign:"center",cursor:"pointer"}}>📸 Photo haute qualité<input type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>}
       <label className="ab" style={{flex:1,textAlign:"center",cursor:"pointer"}}>Choisir une photo<input type="file" accept="image/*" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>
-      {!err&&<button className="ab" disabled={!pret} style={{flex:2,background:"#1a3a2a",color:"#fff",opacity:pret?1:.5}} onClick={prendre}>Prendre la photo</button>}</div></div></div>);
+      {pret&&!err?<button className="ab" style={{flex:2,background:"#1a3a2a",color:"#fff"}} onClick={prendre}>Prendre la photo</button>
+      :<label className="ab" style={{flex:2,textAlign:"center",cursor:"pointer",background:"#1a3a2a",color:"#fff"}}>📸 Ouvrir l'appareil photo<input type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>}</div></div></div>);
 }
 function ImportListe({eleves,addMany}){
   const[camera,setCamera]=useState(false);
@@ -853,14 +885,14 @@ function ImportListe({eleves,addMany}){
       <button className="ab" style={b} onClick={()=>setTxt("")}>📋 Coller un tableau</button>
       <button className="ab" style={b} onClick={modele}>⬇️ Modèle Excel</button></div>
     {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:4}}>{err}</div>}
-    {txt!==null&&<div className="mb"><div className="mo"><b>Vérifiez ou collez les lignes</b><p style={{fontSize:12}}>Une ligne par élève : Matricule ; Prénoms ; Nom ; Sexe (M ou F). Corrigez les erreurs de lecture avant l'aperçu. Les lignes commençant par # sont incomplètes : corrigez-les et retirez le #, sinon elles ne seront pas importées.</p>
+    {txt!==null&&<div className="mb"><div className="mo"><b>Vérifiez ou collez les lignes</b><p style={{fontSize:12}}>Une ligne par élève : Matricule ; Prénoms ; Nom ; Sexe (M ou F). Facultatif, à la suite : Date de naissance (JJ/MM/AAAA) ; Lieu ; Père ; Mère ; Téléphone ; Redoublements. Corrigez les erreurs de lecture avant l'aperçu. Les lignes commençant par # sont incomplètes : corrigez-les et retirez le #, sinon elles ne seront pas importées.</p>
       <textarea aria-label="Tableau à coller" value={txt} onChange={e=>setTxt(e.target.value)} rows={10} style={{width:"100%"}}/>
       <div style={{display:"flex",gap:8,marginTop:8}}><button className="ab" style={{flex:1}} onClick={()=>setTxt(null)}>Annuler</button><button className="ab" style={{...b,flex:2}} onClick={coller}>Voir l'aperçu</button></div></div></div>}
     {r&&<div className="mb"><div className="mo" style={{maxWidth:640}}><b>Vérifiez la liste : {nv.length} ligne(s) à enregistrer</b>
       {r.some(x=>x.etat==="nouveau"&&!x.sexe)&&<p style={{color:"#c05a00",fontSize:12}}>Choisissez le sexe là où il manque : sans choix, l'élève est compté comme garçon.</p>}
       <table style={{borderCollapse:"collapse",width:"100%",marginTop:8}}><thead><tr>{["N°","Matricule","Prénoms","Nom","Sexe","État"].map(h=><th key={h} style={c}>{h}</th>)}</tr></thead>
       <tbody>{r.map((x,i)=><tr key={i} style={{opacity:x.etat==="nouveau"||x.id?1:.5}}><td style={c}>{i+1}</td><td style={c}>{x.mat}</td><td style={c}>{x.prenom}</td><td style={c}>{x.nom}</td>
-        <td style={c}><select aria-label={"Sexe ligne "+(i+1)} value={x.sexe} onChange={e=>setR(r.map((y,j)=>j===i?{...y,sexe:e.target.value}:y))}><option value="">?</option><option>M</option><option>F</option></select></td><td style={c}>{x.etat}</td></tr>)}</tbody></table>
+        <td style={c}><select aria-label={"Sexe ligne "+(i+1)} value={x.sexe} onChange={e=>setR(r.map((y,j)=>j===i?{...y,sexe:e.target.value}:y))}><option value="">?</option><option>M</option><option>F</option></select></td><td style={c}>{x.etat}{Object.entries(x.infos||{}).map(([k,v])=><div key={k}>{NOMS_PLUS[k]} : {v}</div>)}</td></tr>)}</tbody></table>
       <div style={{display:"flex",gap:8,marginTop:12}}><button className="ab" style={{flex:1}} onClick={()=>setR(null)}>Annuler</button><button className="ab" disabled={!nv.length} style={{...b,flex:2}} onClick={()=>{addMany(nv);setR(null);}}>Ajouter à la classe</button></div>
     </div></div>}
   </div>);
@@ -893,19 +925,20 @@ function FormInscription({inscrire}){
     <button className="ab" onClick={valider} style={{background:"#2d6a4f",color:"#fff",marginTop:10}}>Inscrire l'élève</button>
   </div>);
 }
-function ListeTab({imp,header,eleves,isAdmin,uEl,inscrire,harmoniser,rmEl}){
+function ListeTab({imp,header,eleves,isAdmin,uEl,inscrire,harmoniser,rmEl,addMany}){
   if(!isAdmin)return<div style={{background:"#fff",padding:20}}>Liste réservée à l'administrateur.</div>;
   return(<div style={{background:"#fff",borderRadius:8,padding:14,overflowX:"auto"}}>
     <OHdr header={header} titre="LISTE NOMINATIVE"/>
     <p style={{fontSize:11}}>Toutes les informations sont synchronisées en ligne.</p>
     <p style={{fontSize:13,fontWeight:700}}>Effectif : {eleves.length} (garçons : {eleves.filter(e=>e.sexe!=="F").length}, filles : {eleves.filter(e=>e.sexe==="F").length}). Fiches sans date de naissance : {eleves.filter(e=>!e.naiss).length}.</p>
     <FormInscription inscrire={inscrire}/>
+    {(()=>{const d=eleves.filter(e=>e.matricule&&chercheMat(e.matricule,e.id));return d.length>0&&<div role="alert" style={{color:"#b3261e",fontWeight:700,fontSize:12,marginBottom:8}}>Matricules en double à corriger : {d.map(e=>`${e.matricule} (${e.prenom} ${e.nom})`).join(", ")}</div>;})()}
     <button className="ab" onClick={harmoniser} style={{background:"#f5c842",color:"#1a1208",marginBottom:12}}>Uniformiser les fiches de la classe</button>
     {imp}
-    {eleves.length>0&&<ImportMat eleves={eleves} uEl={uEl}/>}
+    <ImportMat eleves={eleves} uEl={uEl} addMany={addMany}/>
     {eleves.length===0?<p style={{fontSize:12}}>Aucun élève inscrit : remplissez le formulaire ou importez une liste.</p>:
     <table style={{borderCollapse:"collapse",fontSize:11,width:"100%"}}><thead><tr>{["N°","Matricule","Élève","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone","Âge","Redoubl."].map(h=><th key={h} style={{border:"1px solid #000"}}>{h}</th>)}</tr></thead>
-    <tbody>{eleves.map((e,i)=>{const k=header.classe+"#"+e.id,td={border:"1px solid #000",padding:2};return<tr key={e.id}><td style={{...td,whiteSpace:"nowrap"}}>{i+1} <button data-nom="Supprimer l'élève" aria-label={`Supprimer ${e.prenom||""} ${e.nom||""}`} onClick={()=>rmEl([e.id])} style={{background:"#c00",color:"#fff",border:"none",borderRadius:3,padding:"1px 5px",fontSize:10}}>✕</button></td><td style={td}><input className="ii" data-nom="Matricule" value={e.matricule||""} onChange={x=>uEl(e.id,"matricule",x.target.value)}/></td><td style={td}>{e.prenom} {e.nom}</td><td style={td}>{e.sexe}</td>
+    <tbody>{eleves.map((e,i)=>{const k=header.classe+"#"+e.id,td={border:"1px solid #000",padding:2};return<tr key={e.id}><td style={{...td,whiteSpace:"nowrap"}}>{i+1} <button data-nom="Supprimer l'élève" aria-label={`Supprimer ${e.prenom||""} ${e.nom||""}`} onClick={()=>rmEl([e.id])} style={{background:"#c00",color:"#fff",border:"none",borderRadius:3,padding:"1px 5px",fontSize:10}}>✕</button></td><td style={td}><Champ className="ii" data-nom="Matricule" aria-label="Matricule" style={{minWidth:80}} value={e.matricule} valide={refusMat(e.id)} onCommit={v=>uEl(e.id,"matricule",cleMat(v))}/></td><td style={{...td,whiteSpace:"nowrap"}}>{[["prenom","Prénom",e.nom],["nom","Nom",e.prenom]].map(([f,l,autre])=><Champ key={f} className="ii" data-nom={l} aria-label={l} placeholder={l} style={{width:f==="nom"?90:110}} value={e[f]} valide={v=>!v&&!autre?"Le prénom et le nom ne peuvent pas être vides tous les deux.":""} onCommit={v=>uEl(e.id,f,v)}/>)}</td><td style={td}><select className="ii" aria-label="Sexe" value={e.sexe} onChange={x=>uEl(e.id,"sexe",x.target.value)}><option>M</option><option>F</option></select></td>
       {[["naiss","Date de naissance","date"],["lieu","Lieu de naissance"],["pere","Père"],["mere","Mère"],["tel","Téléphone","tel"]].map(([f,l,t])=><td key={f} style={td}><input className="ii" data-nom={l} aria-label={l} type={t||"text"} style={{minWidth:80}} value={e[f]||""} onChange={x=>uEl(e.id,f,x.target.value)}/></td>)}<td style={td}>{mesures(header,e).age??""}</td><td style={td}><select className="ii" aria-label={"Redoublements "+e.prenom} value={e.red||0} onChange={x=>uEl(e.id,"red",Number(x.target.value))}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></td></tr>;})}</tbody></table>}
   </div>);
 }
@@ -1101,19 +1134,26 @@ function lignesNotes(texte,eleves,nb){
     const long=c.find(x=>c.every(y=>y===x||(de(y).length<de(x).length&&de(y).every(m=>de(x).includes(m)))));if(long)c=[long];
     if(c.length===1){const n=mots(c[0].prenom+" "+c[0].nom).split(" "),fin=Math.max(...parts.map((p,i)=>p.some(m=>n.includes(m))?i:-1)),v=t.slice(fin+1).filter(x=>/^\d{1,2}([.,]\d{1,2})?$/.test(x));
       if(v.length===nb){bon.push([c[0].prenom+" "+c[0].nom,...v].join(" ; "));return;}}
+    // Élève absent de la classe : la ligne est gardée si le nom et le nombre de notes sont nets
+    if(!c.length){const u=t.filter((x,i)=>!(i===0&&/^\d{1,3}[.)]?$/.test(x))),mot=x=>/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]+$/.test(x),d=u.findIndex(mot);
+      if(d>=0){let f=d;while(f<u.length&&mot(u[f]))f++;const v=u.slice(f).filter(x=>/^\d{1,2}([.,]\d{1,2})?$/.test(x));
+        if(f-d>=2&&v.length===nb){bon.push([u.slice(d,f).join(" "),...v].join(" ; "));return;}}}
     if(/\d/.test(l))douteux.push("# "+l.trim());});
   return bon.concat(douteux).join("\n");
 }
 function preparerNotes(txt,eleves,cols){
-  const ok=[],non=[],vus=new Set();
+  const ok=[],non=[],nouveaux=[],vus=new Set();
   txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith("#")).forEach(l=>{
     const[nom,...v]=l.split(";").map(x=>x.trim().replace(",","."));
     const c=eleves.filter(e=>mots(e.prenom+" "+e.nom)===mots(nom));
+    const bonnes=v.length===cols.length&&v.every(x=>x===""||x==="-"||(/^\d{1,2}(\.\d{1,2})?$/.test(x)&&Number(x)<=BAREME)),m=nom.split(/\s+/);
+    if(!c.length&&m.length>1&&bonnes&&!vus.has(mots(nom))){vus.add(mots(nom));nouveaux.push({nom:m.pop(),prenom:m.join(" "),notes:cols.map((k,i)=>[k,v[i]]).filter(x=>x[1]!==""&&x[1]!=="-")});return;}
     const motif=c.length!==1?(c.length?"plusieurs élèves portent ce nom":"élève introuvable"):vus.has(c[0].id)?"élève en double":v.length!==cols.length?"nombre de notes incorrect":v.some(x=>x!==""&&x!=="-"&&!(/^\d{1,2}(\.\d{1,2})?$/.test(x)&&Number(x)<=BAREME))?"note hors barème ou illisible":"";
     if(motif)non.push({l,motif});else{vus.add(c[0].id);ok.push({e:c[0],notes:cols.map((m,i)=>[m,v[i]]).filter(x=>x[1]!==""&&x[1]!=="-")});}});
-  return{ok,non};
+  return{ok,non,nouveaux};
 }
-function PhotoNotes({eleves,matieres,tri,uNote}){
+function PhotoNotes({eleves,matieres,tri,uNote,addMany}){
+  const[inscrit,setInscrit]=useState(false);
   const[mat,setMat]=useState("");const[camera,setCamera]=useState(false);const[lecture,setLecture]=useState(false);
   const[txt,setTxt]=useState(null);const[r,setR]=useState(null);const[err,setErr]=useState("");
   const cols=matieres.includes(mat)?[mat]:matieres;
@@ -1122,22 +1162,23 @@ function PhotoNotes({eleves,matieres,tri,uNote}){
   const b={background:"#3a5a8a",color:"#fff"};
   return(<div className="np" style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:8}}>
     <select aria-label="Matière à photographier" value={mat} onChange={e=>setMat(e.target.value)}><option value="">Toutes les matières</option>{matieres.map(m=><option key={m}>{m}</option>)}</select>
-    <button className="ab" style={b} disabled={lecture||!eleves.length} onClick={()=>setCamera(true)}>{lecture?"⏳ Lecture en cours…":"📷 Photographier les notes"}</button>
+    <button className="ab" style={b} disabled={lecture} onClick={()=>setCamera(true)}>{lecture?"⏳ Lecture en cours…":"📷 Photographier les notes"}</button>
     {camera&&<CameraDlg titre="Photographier les notes" onPhoto={photo} onClose={()=>setCamera(false)}/>}
-    {!eleves.length&&<span style={{fontSize:12,color:"#c05a00"}}>Inscrivez d'abord des élèves dans cette classe.</span>}
     {err&&<div role="alert" style={{color:"#c00",fontSize:12}}>{err}</div>}
     {txt!==null&&<div className="mb"><div className="mo"><b>Vérifiez les notes lues</b><p style={{fontSize:12}}>Prénoms Nom ; {cols.join(" ; ")}. Mettez - pour une note absente. Les lignes commençant par # sont ignorées : corrigez-les et retirez le #.</p>
       <textarea aria-label="Notes lues" value={txt} onChange={e=>setTxt(e.target.value)} rows={10} style={{width:"100%"}}/>
-      <div style={{display:"flex",gap:8,marginTop:8}}><button className="ab" style={{flex:1}} onClick={()=>setTxt(null)}>Annuler</button><button className="ab" style={{...b,flex:2}} onClick={()=>{setR(preparerNotes(txt,eleves,cols));}}>Voir l'aperçu</button></div>
+      <div style={{display:"flex",gap:8,marginTop:8}}><button className="ab" style={{flex:1}} onClick={()=>setTxt(null)}>Annuler</button><button className="ab" style={{...b,flex:2}} onClick={()=>{setInscrit(!eleves.length);setR(preparerNotes(txt,eleves,cols));}}>Voir l'aperçu</button></div>
     </div></div>}
     {r&&<div className="mb"><div className="mo"><b>{r.ok.length} élève(s) à noter, {tri} trimestre</b>
       {r.ok.map(x=><div key={x.e.id} style={{fontSize:12}}>{x.e.prenom} {x.e.nom} : {x.notes.map(([m,v])=>{const a=x.e.notes[tri]?.[m];return`${m} ${v}${a!==undefined&&a!==""&&String(a)!==v?` (remplace ${a})`:""}`;}).join(", ")}</div>)}
+      {r.nouveaux.length>0&&<div style={{fontSize:12,marginTop:8}}><label style={{fontWeight:700}}><input type="checkbox" checked={inscrit} onChange={()=>setInscrit(!inscrit)}/> Inscrire les {r.nouveaux.length} élève(s) absents de la classe</label>{r.nouveaux.map((x,i)=><div key={i}>{x.prenom} {majNom(x.nom)} : {x.notes.map(n=>n.join(" ")).join(", ")}</div>)}</div>}
       {r.non.length>0&&<div style={{fontSize:12,color:"#c00",marginTop:8}}>Non importés ({r.non.length}){r.non.map((x,i)=><div key={i}>{x.l} : {x.motif}</div>)}</div>}
-      <div style={{display:"flex",gap:8,marginTop:12}}><button className="ab" style={{flex:1}} onClick={()=>setR(null)}>Retour</button><button className="ab" disabled={!r.ok.length} style={{...b,flex:2}} onClick={()=>{r.ok.forEach(x=>x.notes.forEach(([m,v])=>uNote(x.e.id,tri,m,v)));setR(null);setTxt(null);}}>Enregistrer les notes</button></div>
+      <div style={{display:"flex",gap:8,marginTop:12}}><button className="ab" style={{flex:1}} onClick={()=>setR(null)}>Retour</button><button className="ab" disabled={!r.ok.length&&!(inscrit&&r.nouveaux.length)} style={{...b,flex:2}} onClick={()=>{r.ok.forEach(x=>x.notes.forEach(([m,v])=>uNote(x.e.id,tri,m,v)));
+        if(inscrit&&r.nouveaux.length)addMany(r.nouveaux.map(x=>({prenom:x.prenom,nom:x.nom,mat:"",notes:{"1er":{},"2ème":{},"3ème":{},[tri]:Object.fromEntries(x.notes)}})));setR(null);setTxt(null);}}>Enregistrer les notes</button></div>
     </div></div>}
   </div>);
 }
-function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmEl,onMat}){
+function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmEl,onMat,addMany}){
   const[sel,setSel]=useState({classe:aCl,ids:[]});
   const choix=sel.classe===aCl?sel.ids.filter(id=>ranked.some(e=>e.id===id)):[];
   const choisir=ids=>setSel({classe:aCl,ids});
@@ -1148,7 +1189,7 @@ function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmE
       <button onClick={onMat} style={{background:"#3a5a8a",color:"#fff",border:"none",borderRadius:5,padding:"5px 12px",cursor:"pointer",fontWeight:700,fontSize:11}}>📚 Matières ({matieres.length})</button>
     </div>}
     {isAdmin&&(()=>{const k=ranked.reduce((a,e)=>a+matieres.filter(m=>Number(e.notes[tri]?.[m])>BAREME).length,0);return k?<div role="alert" style={{background:"#fde8e8",color:"#b3261e",border:"1px solid #b3261e",borderRadius:6,padding:"6px 10px",fontSize:12,fontWeight:700}}>{k} note(s) dépassent 10. Elles sont en rouge : corrigez-les.</div>:null;})()}
-    {isAdmin&&<PhotoNotes key={aCl+tri} eleves={ranked.filter(e=>e.prenom.trim()||e.nom.trim())} matieres={matieres} tri={tri} uNote={uNote}/>}
+    {isAdmin&&<PhotoNotes key={aCl+tri} addMany={addMany} eleves={ranked.filter(e=>e.prenom.trim()||e.nom.trim())} matieres={matieres} tri={tri} uNote={uNote}/>}
     {isAdmin&&choix.length>0&&<div className="np" style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:8}}>
       <button className="ab" style={{background:"#9a2a1a",color:"#fff"}} onClick={()=>rmEl(choix)}>Supprimer la sélection ({choix.length})</button>
       <button className="ab" onClick={()=>choisir([])}>Tout désélectionner</button></div>}
@@ -1254,7 +1295,7 @@ function MoyMatTab({header,sigs,eleves,matieres,isAdmin,uEl}){
     <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",fontSize:11,marginTop:8}}>
       <thead><tr>{["N°","MATRICULE","PRÉNOMS","NOM","SEXE"].map(h=><th key={h} rowSpan={2} style={{...td,padding:"1px 4px"}}>{h}</th>)}<th colSpan={matieres.length||1} style={{...td,padding:"1px 4px"}}>MATIÈRES</th></tr><tr>{matieres.map(m=><th key={m} title={m} data-plein={m} style={{...td,padding:"1px 4px"}}>{abr(m)}</th>)}</tr></thead>
       <tbody>{lignes.map((e,i)=><tr key={e?e.id:"vide"}><td style={td}>{i+1}</td>
-        <td style={td}>{e&&(isAdmin?<input className="ii" data-nom="Matricule" style={{minWidth:70}} value={e.matricule||""} onChange={x=>uEl(e.id,"matricule",x.target.value)}/>:e.matricule)}</td>
+        <td style={td}>{e&&(isAdmin?<Champ className="ii" data-nom="Matricule" style={{minWidth:70}} value={e.matricule} valide={refusMat(e.id)} onCommit={v=>uEl(e.id,"matricule",cleMat(v))}/>:e.matricule)}</td>
         <td style={td}>{e?.prenom}</td><td style={td}>{e?.nom}</td><td style={td}>{e&&(e.sexe==="M"?"G":"F")}</td>
         {matieres.map(m=><td key={m} style={td}>{e?annMat(e,m):""}</td>)}</tr>)}</tbody>
     </table></div>
@@ -1419,6 +1460,7 @@ function App(){
   const eleves=useMemo(()=>(cd.eleves||[]).map(e=>({...e,nom:majNom(e.nom)})),[cd.eleves]);
   const header={...cd.header,annee:anneeSco()};
 
+  chercheMat=(m,id)=>{const c=cleMat(m);if(!c)return"";for(const[k,v]of Object.entries(appState.classesData)){const e=(v.eleves||[]).find(x=>cleMat(x.matricule)===c&&!(k===aCl&&x.id===id));if(e)return`${e.prenom} ${majNom(e.nom)} (${k})`;}return"";};
   const uH=useCallback((f,v)=>{const maj=c=>({...c,header:{...c.header,[f]:v}});setAppState(s=>({...s,classesData:COMMUN.includes(f)?partout(s.classesData,maj):{...s.classesData,[aCl]:maj(s.classesData[aCl])}}));setUnsaved(true);},[aCl]);
   const uSig=useCallback((pos,f,v)=>{const maj=c=>({...c,sigs:{...c.sigs,[pos]:{...c.sigs[pos],[f]:v}}});setAppState(s=>({...s,classesData:pos!=="droite"?partout(s.classesData,maj):{...s.classesData,[aCl]:maj(s.classesData[aCl])}}));setUnsaved(true);},[aCl]);
   const sEl=useCallback((fn)=>{setAppState(s=>{const p=s.classesData[aCl]?.eleves||[];const n=typeof fn==="function"?fn(p):fn;return{...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],eleves:n}}};});setUnsaved(true);},[aCl]);
@@ -1458,11 +1500,14 @@ function App(){
   useEffect(()=>{if(loading||!isA)return;const p=lPriv(),cles=Object.keys(p);if(!cles.length)return;
     const pris=[];const cd=partout(appState.classesData,c=>({...c,eleves:c.eleves.map(e=>{const k=c.header.classe+"#"+e.id,v=p[k];if(!v)return e;pris.push(k);const n={...e};Object.entries(v).forEach(([f,x])=>{if(!n[f]&&x)n[f]=x;});return n;})}));
     if(!pris.length)return;const nouveau={...appState,classesData:cd};sLoc({...nouveau,credentials:creds});setAppState(nouveau);pris.forEach(k=>delete p[k]);sPriv(p);},[loading,isA]);
-  const addMany=lignes=>{setAppState(s=>{const c=s.classesData[aCl];
-      const base=c.eleves.filter(remplie).map(e=>{const l=lignes.find(x=>x.id===e.id);return l?{...e,matricule:l.mat}:e;});
-      const nv=lignes.filter(x=>!x.id).map(x=>({...mEl(),prenom:x.prenom,nom:majNom(x.nom),sexe:x.sexe||"M",matricule:x.mat}));
+  const addMany=lignes=>{const vus=new Set();let refus=0;
+    lignes=lignes.map(x=>{const m=cleMat(x.mat);if(m&&(vus.has(m)||chercheMat(m,x.id))){refus++;return{...x,mat:""};}vus.add(m);return{...x,mat:m};});
+    if(refus)window.alert(`${refus} matricule(s) en double non enregistré(s) : complétez-les dans la liste.`);
+    setAppState(s=>{const c=s.classesData[aCl];
+      const base=c.eleves.filter(remplie).map(e=>{const l=lignes.find(x=>x.id===e.id);if(!l)return e;const n={...e};Object.entries(l.infos||{}).forEach(([k,v])=>{if(!n[k])n[k]=v;});if(l.mat&&!n.matricule)n.matricule=l.mat;return n;});
+      const nv=lignes.filter(x=>!x.id).map(x=>({...mEl(),prenom:x.prenom,nom:majNom(x.nom),sexe:x.sexe||"M",matricule:x.mat,...(x.infos||{}),...(x.notes?{notes:x.notes}:{})}));
       return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...base,...nv,mEl()]}}};});setUnsaved(true);notify(`${lignes.length} ligne(s) importée(s) dans ${aCl}.`);};
-  const inscrire=d=>{d={...d,nom:majNom(d.nom)};if(eleves.some(e=>nomCle(e)===nomCle(d))&&!window.confirm(`${d.prenom} ${d.nom} existe déjà dans cette classe. L'inscrire quand même ?`))return false;
+  const inscrire=d=>{d={...d,nom:majNom(d.nom),matricule:cleMat(d.matricule)};const refus=refusMat()(d.matricule);if(refus){window.alert(refus);return false;}if(eleves.some(e=>nomCle(e)===nomCle(d))&&!window.confirm(`${d.prenom} ${d.nom} existe déjà dans cette classe. L'inscrire quand même ?`))return false;
     setAppState(s=>{const c=s.classesData[aCl];return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...c.eleves.filter(remplie),uniformiser({...mEl(),...d}),mEl()]}}};});setUnsaved(true);notify(`✅ ${d.prenom} ${d.nom} inscrit(e) en ${aCl}.`);return true;};
   const harmoniser=()=>{const n=eleves.filter(e=>JSON.stringify(uniformiser(e))!==JSON.stringify(e)).length;
     if(!n)return notify("Les fiches sont déjà uniformes.");
@@ -1539,7 +1584,7 @@ function App(){
 
     {/* CONTENU */}
     <div className="ct">
-      {aTab==="saisie"&&<SaisieTab header={header} sigs={sigs} ranked={(isA?eleves:eI).map(e=>(isA?ranked:rI).find(x=>x.id===e.id)).filter(Boolean)} matieres={matieres} tri={aTri} isAdmin={isA} eI={eI} aCl={aCl} uEl={uEl} uNote={uNote} rmEl={rmEl} onMat={()=>setShowMat(true)}/>}
+      {aTab==="saisie"&&<SaisieTab addMany={addMany} header={header} sigs={sigs} ranked={(isA?eleves:eI).map(e=>(isA?ranked:rI).find(x=>x.id===e.id)).filter(Boolean)} matieres={matieres} tri={aTri} isAdmin={isA} eI={eI} aCl={aCl} uEl={uEl} uNote={uNote} rmEl={rmEl} onMat={()=>setShowMat(true)}/>}
 
       {aTab==="resultats"&&<div style={{background:"#fff",borderRadius:8,padding:"16px 14px",boxShadow:"0 2px 12px rgba(0,0,0,.1)",maxWidth:760,margin:"0 auto"}}>
         <OHdr header={header} titre={`RÉSULTATS DES ÉVALUATIONS DU ${aTri.toUpperCase()} TRIMESTRE`}/>
@@ -1574,7 +1619,7 @@ function App(){
       {aTab==="annuelle"&&<AnnTab header={header} sigs={sigs} ranked={rAI} stats={stAI}/>}
 
       {aTab==="ages"&&<AgesTab key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
-      {aTab==="liste"&&<ListeTab rmEl={rmEl} inscrire={inscrire} harmoniser={harmoniser} imp={impL} key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
+      {aTab==="liste"&&<ListeTab addMany={addMany} rmEl={rmEl} inscrire={inscrire} harmoniser={harmoniser} imp={impL} key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
       {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={eI} matieres={matieres} isAdmin={isA} uEl={uEl}/>}
     </div>
 
