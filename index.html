@@ -195,7 +195,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.10.0";
+const APP_VERSION="2.10.2";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -288,7 +288,8 @@ function startNoms(){
   let cur=null,hideT=null;
   const place=(x,y)=>{const w=tip.offsetWidth,h=tip.offsetHeight;let l=x+14,t=y+20;if(l+w>window.innerWidth-4)l=Math.max(4,x-w-10);if(t+h>window.innerHeight-4)t=Math.max(4,y-h-14);tip.style.left=l+"px";tip.style.top=t+"px";};
   const hide=()=>{tip.style.display="none";cur=null;};
-  const show=(el,x,y)=>{const n=nomEl(el);if(!n){tip.style.display="none";return;}tip.textContent=n;tip.style.display="block";place(x,y);};
+  // Pas d'infobulle si le nom est déjà écrit sur le bouton : seulement pour les boutons à icône
+  const show=(el,x,y)=>{const n=/\p{L}{2,}/u.test(cleanTxt(el.innerText||el.textContent))?"":nomEl(el);if(!n){tip.style.display="none";return;}tip.textContent=n;tip.style.display="block";place(x,y);};
   const over=e=>{const el=pickEl(e.target);if(el!==cur){cur=el;if(el)show(el,e.clientX,e.clientY);else tip.style.display="none";}};
   const move=e=>{if(cur&&tip.style.display==="block")place(e.clientX,e.clientY);};
   const out=e=>{if(!e.relatedTarget)hide();};
@@ -814,7 +815,8 @@ function CameraDlg({onPhoto,onClose,titre="Photographier une liste"}){
   const eclairer=async oui=>{try{await piste.current.applyConstraints({advanced:[{torch:oui}]});setLampe(oui);}catch(e){setALampe(false);}};
   const basculer=()=>{localStorage.setItem("gn_lampe",lampe?"non":"oui");eclairer(!lampe);};
   useEffect(()=>{let flux=null,fini=false;(async()=>{try{
-      flux=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+      flux=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false})
+        .catch(e=>{if(e&&e.name==="NotAllowedError")throw e;return navigator.mediaDevices.getUserMedia({video:true,audio:false});});
       if(fini){flux.getTracks().forEach(t=>t.stop());return;}
       video.current.srcObject=flux;await video.current.play();setPret(true);
       piste.current=flux.getVideoTracks()[0];
@@ -824,12 +826,13 @@ function CameraDlg({onPhoto,onClose,titre="Photographier une liste"}){
   const prendre=()=>{const v=video.current,c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>{if(b){onClose();onPhoto(b);}},"image/jpeg",.92);};
   return(<div className="mb"><div className="mo" role="dialog" aria-label="Caméra">
     <b>{titre}</b>
-    {err?<div role="alert" style={{color:"#c00",fontSize:13,margin:"10px 0"}}>{err}</div>:<video ref={video} muted playsInline style={{display:"block",width:"100%",maxHeight:"60vh",background:"#000",borderRadius:6,margin:"10px 0"}}/>}
+    {err?<div role="alert" style={{color:"#c00",fontSize:13,margin:"10px 0"}}>{err}</div>:<video ref={video} autoPlay muted playsInline onPlaying={()=>setPret(true)} style={{display:"block",width:"100%",maxHeight:"60vh",background:"#000",borderRadius:6,margin:"10px 0"}}/>}
     {aLampe?<button className="ab" aria-pressed={lampe} onClick={basculer} style={{width:"100%",marginBottom:8,background:lampe?"#f5c842":"#555",color:lampe?"#1a1208":"#fff"}}>{lampe?"🔦 Éteindre la lampe":"🔦 Allumer la lampe"}</button>:pret&&<div style={{fontSize:11,color:"#666",marginBottom:8}}>La lampe n'est pas disponible avec cette caméra ou ce navigateur.</div>}
+    {!pret&&!err&&<p role="status" style={{fontSize:12,color:"#c05a00"}}>Démarrage de la caméra… Autorisez-la si le téléphone le demande. Si le bouton reste gris, touchez « Photo haute qualité ».</p>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="ab" style={{flex:1}} onClick={onClose}>Annuler</button>
       <label className="ab" style={{flex:1,textAlign:"center",cursor:"pointer"}}>📸 Photo haute qualité<input type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>
       <label className="ab" style={{flex:1,textAlign:"center",cursor:"pointer"}}>Choisir une photo<input type="file" accept="image/*" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>
-      <button className="ab" disabled={!pret} style={{flex:2,background:"#1a3a2a",color:"#fff",opacity:pret?1:.5}} onClick={prendre}>Prendre la photo</button></div></div></div>);
+      {!err&&<button className="ab" disabled={!pret} style={{flex:2,background:"#1a3a2a",color:"#fff",opacity:pret?1:.5}} onClick={prendre}>Prendre la photo</button>}</div></div></div>);
 }
 function ImportListe({eleves,addMany}){
   const[camera,setCamera]=useState(false);
@@ -1121,6 +1124,7 @@ function PhotoNotes({eleves,matieres,tri,uNote}){
     <select aria-label="Matière à photographier" value={mat} onChange={e=>setMat(e.target.value)}><option value="">Toutes les matières</option>{matieres.map(m=><option key={m}>{m}</option>)}</select>
     <button className="ab" style={b} disabled={lecture||!eleves.length} onClick={()=>setCamera(true)}>{lecture?"⏳ Lecture en cours…":"📷 Photographier les notes"}</button>
     {camera&&<CameraDlg titre="Photographier les notes" onPhoto={photo} onClose={()=>setCamera(false)}/>}
+    {!eleves.length&&<span style={{fontSize:12,color:"#c05a00"}}>Inscrivez d'abord des élèves dans cette classe.</span>}
     {err&&<div role="alert" style={{color:"#c00",fontSize:12}}>{err}</div>}
     {txt!==null&&<div className="mb"><div className="mo"><b>Vérifiez les notes lues</b><p style={{fontSize:12}}>Prénoms Nom ; {cols.join(" ; ")}. Mettez - pour une note absente. Les lignes commençant par # sont ignorées : corrigez-les et retirez le #.</p>
       <textarea aria-label="Notes lues" value={txt} onChange={e=>setTxt(e.target.value)} rows={10} style={{width:"100%"}}/>
