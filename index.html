@@ -195,7 +195,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.8.0";
+const APP_VERSION="2.9.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -777,16 +777,22 @@ function chargerOCR(){
 }
 function CameraDlg({onPhoto,onClose}){
   const video=useRef(null);const[err,setErr]=useState("");const[pret,setPret]=useState(false);
+  const piste=useRef(null);const[aLampe,setALampe]=useState(false);const[lampe,setLampe]=useState(false);
+  const eclairer=async oui=>{try{await piste.current.applyConstraints({advanced:[{torch:oui}]});setLampe(oui);}catch(e){setALampe(false);}};
+  const basculer=()=>{localStorage.setItem("gn_lampe",lampe?"non":"oui");eclairer(!lampe);};
   useEffect(()=>{let flux=null,fini=false;(async()=>{try{
       flux=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
       if(fini){flux.getTracks().forEach(t=>t.stop());return;}
       video.current.srcObject=flux;await video.current.play();setPret(true);
+      piste.current=flux.getVideoTracks()[0];
+      if(piste.current.getCapabilities&&piste.current.getCapabilities().torch){setALampe(true);if(localStorage.getItem("gn_lampe")!=="non")eclairer(true);}
     }catch(e){setErr(e&&e.name==="NotAllowedError"?"Accès à la caméra refusé. Autorisez la caméra pour ce site dans le navigateur, puis réessayez.":"Caméra indisponible sur cet appareil. Choisissez plutôt une photo.");}})();
     return()=>{fini=true;flux&&flux.getTracks().forEach(t=>t.stop());};},[]);
   const prendre=()=>{const v=video.current,c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>{if(b){onClose();onPhoto(b);}},"image/jpeg",.92);};
   return(<div className="mb"><div className="mo" role="dialog" aria-label="Caméra">
     <b>Photographier une liste</b>
     {err?<div role="alert" style={{color:"#c00",fontSize:13,margin:"10px 0"}}>{err}</div>:<video ref={video} muted playsInline style={{display:"block",width:"100%",maxHeight:"60vh",background:"#000",borderRadius:6,margin:"10px 0"}}/>}
+    {aLampe?<button className="ab" aria-pressed={lampe} onClick={basculer} style={{width:"100%",marginBottom:8,background:lampe?"#f5c842":"#555",color:lampe?"#1a1208":"#fff"}}>{lampe?"🔦 Éteindre la lampe":"🔦 Allumer la lampe"}</button>:pret&&<div style={{fontSize:11,color:"#666",marginBottom:8}}>La lampe n'est pas disponible avec cette caméra ou ce navigateur.</div>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="ab" style={{flex:1}} onClick={onClose}>Annuler</button>
       <label className="ab" style={{flex:1,textAlign:"center",cursor:"pointer"}}>Choisir une photo<input type="file" accept="image/*" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>
       <button className="ab" disabled={!pret} style={{flex:2,background:"#1a3a2a",color:"#fff",opacity:pret?1:.5}} onClick={prendre}>Prendre la photo</button></div></div></div>);
@@ -1207,6 +1213,21 @@ function App(){
 
   // Session persistante
   useEffect(()=>{if(session)sessionStorage.setItem("gn_sess",JSON.stringify(session));else sessionStorage.removeItem("gn_sess");},[session]);
+  // Verrouillage après une heure d'inactivité
+  useEffect(()=>{
+    if(!session){sessionStorage.removeItem("gn_act");return;}
+    const DELAI=60*60*1000,noter=()=>sessionStorage.setItem("gn_act",String(Date.now()));
+    const trop=()=>Date.now()-Number(sessionStorage.getItem("gn_act")||Date.now())>=DELAI;
+    const verrouiller=()=>{setShowRC(false);setShowCM(false);setShowMat(false);setShowCP(false);setShowRv(false);setSupEl(null);setSession(null);};
+    const activite=()=>{if(trop())verrouiller();else noter();};
+    const controle=()=>{if(trop())verrouiller();};
+    if(!sessionStorage.getItem("gn_act"))noter();else controle();
+    const ev=["pointerdown","pointermove","keydown","wheel","touchstart","scroll"];
+    ev.forEach(e=>window.addEventListener(e,activite,{capture:true,passive:true}));
+    document.addEventListener("visibilitychange",controle);
+    const iv=setInterval(controle,15000);
+    return()=>{clearInterval(iv);ev.forEach(e=>window.removeEventListener(e,activite,{capture:true}));document.removeEventListener("visibilitychange",controle);};
+  },[session]);
 
   // ═══ Synchronisation ═══
   const courant=useRef(null);courant.current={appState,creds};
