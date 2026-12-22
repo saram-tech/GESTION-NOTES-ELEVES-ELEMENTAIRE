@@ -191,7 +191,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.3.0";
+const APP_VERSION="2.4.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -766,6 +766,14 @@ function ImportListe({eleves,addMany}){
     </div></div>}
   </div>);
 }
+// Écriture uniforme des fiches : majuscules, espaces simples, matricule et téléphone sans séparateurs
+function uniformiser(e){
+  const r={...e},maj=v=>v.normalize("NFC").replace(/\s+/g," ").trim().toLocaleUpperCase("fr-FR");
+  ["prenom","nom","lieu","pere","mere"].forEach(k=>{if(typeof r[k]==="string")r[k]=maj(r[k]);});
+  if(typeof r.matricule==="string")r.matricule=r.matricule.replace(/\s+/g,"").toUpperCase();
+  if(typeof r.tel==="string"){const t=r.tel.replace(/[\s.\-]/g,"");r.tel=/^\+?\d+$/.test(t)?t:r.tel.trim();}
+  return r;
+}
 function FormInscription({inscrire}){
   const vide={prenom:"",nom:"",sexe:"",matricule:"",naiss:"",lieu:"",pere:"",mere:"",tel:"",red:0};
   const[f,setF]=useState(vide);const[err,setErr]=useState("");
@@ -786,13 +794,14 @@ function FormInscription({inscrire}){
     <button className="ab" onClick={valider} style={{background:"#2d6a4f",color:"#fff",marginTop:10}}>Inscrire l'élève</button>
   </div>);
 }
-function ListeTab({imp,header,eleves,isAdmin,uEl,inscrire}){
+function ListeTab({imp,header,eleves,isAdmin,uEl,inscrire,harmoniser}){
   if(!isAdmin)return<div style={{background:"#fff",padding:20}}>Liste réservée à l'administrateur.</div>;
   return(<div style={{background:"#fff",borderRadius:8,padding:14,overflowX:"auto"}}>
     <OHdr header={header} titre="LISTE NOMINATIVE"/>
     <p style={{fontSize:11}}>Toutes les informations sont synchronisées en ligne.</p>
     <p style={{fontSize:13,fontWeight:700}}>Effectif : {eleves.length} (garçons : {eleves.filter(e=>e.sexe!=="F").length}, filles : {eleves.filter(e=>e.sexe==="F").length}). Fiches sans date de naissance : {eleves.filter(e=>!e.naiss).length}.</p>
     <FormInscription inscrire={inscrire}/>
+    <button className="ab" onClick={harmoniser} style={{background:"#f5c842",color:"#1a1208",marginBottom:12}}>Uniformiser les fiches de la classe</button>
     {imp}
     {eleves.length>0&&<ImportMat eleves={eleves} uEl={uEl}/>}
     {eleves.length===0?<p style={{fontSize:12}}>Aucun élève inscrit : remplissez le formulaire ou importez une liste.</p>:
@@ -1278,7 +1287,11 @@ function App(){
       const nv=lignes.filter(x=>!x.id).map(x=>({...mEl(),prenom:x.prenom,nom:x.nom,sexe:x.sexe||"M",matricule:x.mat}));
       return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...base,...nv,mEl()]}}};});setUnsaved(true);notify(`${lignes.length} ligne(s) importée(s) dans ${aCl}.`);};
   const inscrire=d=>{if(eleves.some(e=>nomCle(e)===nomCle(d))&&!window.confirm(`${d.prenom} ${d.nom} existe déjà dans cette classe. L'inscrire quand même ?`))return false;
-    setAppState(s=>{const c=s.classesData[aCl];return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...c.eleves.filter(remplie),{...mEl(),...d},mEl()]}}};});setUnsaved(true);notify(`✅ ${d.prenom} ${d.nom} inscrit(e) en ${aCl}.`);return true;};
+    setAppState(s=>{const c=s.classesData[aCl];return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...c.eleves.filter(remplie),uniformiser({...mEl(),...d}),mEl()]}}};});setUnsaved(true);notify(`✅ ${d.prenom} ${d.nom} inscrit(e) en ${aCl}.`);return true;};
+  const harmoniser=()=>{const n=eleves.filter(e=>JSON.stringify(uniformiser(e))!==JSON.stringify(e)).length;
+    if(!n)return notify("Les fiches sont déjà uniformes.");
+    if(!window.confirm(`${n} fiche(s) de ${aCl} seront réécrites (majuscules, espaces, matricule, téléphone). Continuer ?`))return;
+    setAppState(s=>{const c=s.classesData[aCl];return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:c.eleves.map(uniformiser)}}};});setUnsaved(true);notify(`✅ ${n} fiche(s) uniformisée(s).`);};
   const impL=<ImportListe key={aCl} eleves={eleves} addMany={addMany}/>;
   const stAI=useMemo(()=>cStat(eI,matieres,aTri,"ann"),[eI,matieres]);
 
@@ -1383,7 +1396,7 @@ function App(){
       {aTab==="annuelle"&&<AnnTab header={header} sigs={sigs} ranked={rAI} stats={stAI}/>}
 
       {aTab==="ages"&&<AgesTab key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
-      {aTab==="liste"&&<ListeTab inscrire={inscrire} imp={impL} key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
+      {aTab==="liste"&&<ListeTab inscrire={inscrire} harmoniser={harmoniser} imp={impL} key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
       {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={eI} matieres={matieres} isAdmin={isA} uEl={uEl}/>}
     </div>
 
