@@ -194,7 +194,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.5.0";
+const APP_VERSION="2.6.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -377,7 +377,22 @@ function startGrille(){
   return()=>{clearTimeout(minuterie);document.removeEventListener("keydown",touche);document.removeEventListener("focusin",entree);document.removeEventListener("focusout",sortie);v&&v.removeEventListener("resize",placer);v&&v.removeEventListener("scroll",placer);fermer();pave.remove();};
 }
 
-function RevoirDlg({revoir,isAdmin,onClose,onUtiliser,onIgnorer,onReunir}){
+// ═══ SUPPRESSION PROTÉGÉE PAR MOT DE PASSE ═══
+function SupProtege({titre,cible,detail,action="Supprimer",mdp,onOk,onCancel}){
+  const[p,setP]=useState("");const[err,setErr]=useState("");
+  const valider=()=>{if(p===mdp)onOk();else setErr("Mot de passe incorrect. Rien n'a été supprimé.");};
+  return(<div className="mb" style={{zIndex:3000}} onKeyDown={e=>e.key==="Escape"&&onCancel()}><div className="mo" role="dialog" aria-modal="true" aria-label={titre} style={{maxWidth:420,borderTopColor:"#9a2a1a"}}>
+    <div style={{fontWeight:800,fontSize:15,marginBottom:10,color:"#9a2a1a"}}>{titre}</div>
+    <div style={{background:"#fdecea",border:"1px solid #e4b4ae",borderRadius:6,padding:"10px 12px",marginBottom:10,fontWeight:800,fontSize:14,color:"#1c241f",overflowWrap:"anywhere"}}>{cible}</div>
+    <div style={{fontSize:13,marginBottom:12,color:"#444"}}>{detail}</div>
+    <label style={{display:"block",fontSize:12,fontWeight:700,marginBottom:4}}>Mot de passe administrateur actuel
+      <input type="password" autoComplete="new-password" autoFocus value={p} onChange={e=>{setP(e.target.value);setErr("");}} onKeyDown={e=>e.key==="Enter"&&valider()} style={{display:"block",width:"100%",boxSizing:"border-box",padding:8,marginTop:4}}/></label>
+    {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:4}}>{err}</div>}
+    <div style={{display:"flex",gap:10,marginTop:14}}><button className="ab" style={{flex:1}} onClick={onCancel}>Annuler</button><button className="ab" disabled={!p} style={{flex:1,background:"#9a2a1a",color:"#fff",opacity:p?1:.5}} onClick={valider}>{action}</button></div></div></div>);
+}
+
+function RevoirDlg({mdp,revoir,isAdmin,onClose,onUtiliser,onIgnorer,onReunir}){
+  const[supC,setSupC]=useState(null);
   const b={border:"none",borderRadius:5,padding:"6px 10px",cursor:"pointer",fontWeight:700,fontSize:11},carte={border:"1px solid #ccc",borderRadius:6,padding:8,marginBottom:8,fontSize:12};
   const txt=v=>v===""||v==null?"(vide)":typeof v==="object"?JSON.stringify(v):String(v);
   const court=(v,d)=>typeof v==="object"||txt(v).length>25?d:txt(v);
@@ -388,7 +403,8 @@ function RevoirDlg({revoir,isAdmin,onClose,onUtiliser,onIgnorer,onReunir}){
     {revoir.copies.map(k=><div key={k.id} style={carte}><b>Copie mise de côté le {k.date}</b><div>Origine : {k.motif}</div>
       <div style={{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}}><button style={{...b,background:"#2d6a4f",color:"#fff"}} onClick={()=>sauver(new Blob([JSON.stringify(k.d,null,1)],{type:"application/json"}),`copie_notes_${k.id}.json`)}>Télécharger</button>
       {isAdmin&&<button style={{...b,background:"#f5c842"}} onClick={()=>{if(window.confirm("Ajouter à la base ce qui manque depuis cette copie ? Les valeurs en ligne sont conservées."))onReunir(k);}}>Ajouter à la base</button>}
-      <button style={b} onClick={()=>{if(window.confirm("Supprimer définitivement cette copie ?"))onIgnorer(k.id);}}>Supprimer</button></div></div>)}
+      <button style={b} onClick={()=>setSupC(k)}>Supprimer</button></div></div>)}
+    {supC&&<SupProtege titre="Supprimer définitivement cette copie ?" cible={`Copie mise de côté le ${supC.date}`} detail={`Origine : ${supC.motif}. Cette copie ne pourra pas être récupérée.`} mdp={mdp} onOk={()=>{onIgnorer(supC.id);setSupC(null);}} onCancel={()=>setSupC(null)}/>}
     <button style={{...b,width:"100%"}} onClick={onClose}>Fermer</button>
   </div></div>);
 }
@@ -896,10 +912,11 @@ function PDlg({isAdmin,onClose,rI,rAI,mat,header,sigs,tri,classes,eleves}){
 }
 
 // ═══ MATIÈRES ═══
-function MatDlg({matieres,onSave,onClose,classe}){
+function MatDlg({mdp,matieres,onSave,onClose,classe}){
+  const[supM,setSupM]=useState(null);
   const[list,setList]=useState([...matieres]);const[newM,setNewM]=useState("");
   const add=()=>{const m=newM.trim();if(!m||list.includes(m)){alert("Matière vide ou existante");return;}setList(l=>[...l,m]);setNewM("");};
-  const del=m=>window.confirm(`Retirer la matière « ${m} » ? Ses notes ne seront plus comptées.`)&&setList(l=>l.filter(x=>x!==m));
+  const del=m=>setSupM(m);
   const mv=(i,d)=>{const l=[...list];const j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];setList(l);};
   return(<div className="mb"><div className="mo" style={{maxWidth:500}}>
     <div style={{fontWeight:800,fontSize:15,marginBottom:4,color:"#1a3a2a"}}>📚 Matières — {classe}</div>
@@ -921,11 +938,16 @@ function MatDlg({matieres,onSave,onClose,classe}){
       <button onClick={onClose} style={{flex:1,padding:"8px",background:"#eee",border:"none",borderRadius:6,cursor:"pointer",fontWeight:700}}>Annuler</button>
       <button onClick={()=>onSave(list)} style={{flex:2,padding:"8px",background:"#1a3a2a",color:"white",border:"none",borderRadius:6,fontWeight:800,cursor:"pointer"}}>✅ Enregistrer</button>
     </div>
+  
+    {supM&&<SupProtege titre="Retirer cette matière ?" cible={`${supM} (classe ${classe})`} detail="Ses notes ne seront plus comptées. Le retrait prend effet quand vous enregistrez les matières." action="Retirer" mdp={mdp} onOk={()=>{setList(l=>l.filter(x=>x!==supM));setSupM(null);}} onCancel={()=>setSupM(null)}/>}
   </div></div>);
 }
 
 // ═══ CLASSES ═══
-function ClsDlg({availableClasses,onAdd,onDelete,onClose,corbeille=[],onRestore}){
+function SupClasse({nom,mdp,onOk,onCancel}){
+  return <SupProtege titre="Supprimer cette classe ?" cible={`Classe ${nom}`} detail="La classe ira dans la corbeille, d'où vous pourrez la restaurer." mdp={mdp} onOk={onOk} onCancel={onCancel}/>;
+}
+function ClsDlg({mdp,availableClasses,onAdd,onDelete,onClose,corbeille=[],onRestore}){
   const[sup,setSup]=useState(null);
   const[n,setN]=useState("");const[bn,setBn]=useState(BCL[0]);const[sf,setSf]=useState("A");const[mode,setMode]=useState("compose");
   const hA=()=>{const nom=mode==="compose"?`${bn} ${sf}`.trim():n.trim();if(!nom||availableClasses.includes(nom)){alert("Classe existante ou vide");return;}onAdd(nom);setN("");};
@@ -950,7 +972,7 @@ function ClsDlg({availableClasses,onAdd,onDelete,onClose,corbeille=[],onRestore}
       <button onClick={()=>setSup(cl)} style={{background:"#9a2a1a",color:"#fff",border:"none",borderRadius:4,padding:"3px 9px",cursor:"pointer",fontSize:11}}>Supprimer</button>
     </div>)}</div>
     {corbeille.length>0&&<div style={{marginTop:12}}><div style={{fontWeight:700,fontSize:12,marginBottom:6}}>Corbeille ({corbeille.length})</div>{corbeille.map(x=><div key={x.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:12,marginBottom:4}}><span>{x.nom} · {x.motif} le {x.date}</span><button className="ab" onClick={()=>onRestore(x.id)} style={{background:"#2d6a4f",color:"#fff"}}>Restaurer</button></div>)}</div>}
-    {sup&&<Cfm danger title={`Supprimer « ${sup} » ?`} msg="La classe ira dans la corbeille. Vous pourrez la restaurer avec ses élèves et ses notes." onOk={()=>{onDelete(sup);setSup(null);}} onCancel={()=>setSup(null)}/>}
+    {sup&&<SupClasse nom={sup} mdp={mdp} onOk={()=>{onDelete(sup);setSup(null);}} onCancel={()=>setSup(null)}/>}
     <button onClick={onClose} style={{marginTop:14,width:"100%",padding:"9px",background:"#1a3a2a",color:"#fff",border:"none",borderRadius:6,cursor:"pointer",fontWeight:800}}>Fermer</button>
   </div></div>);
 }
@@ -1270,7 +1292,9 @@ function App(){
   const sEl=useCallback((fn)=>{setAppState(s=>{const p=s.classesData[aCl]?.eleves||[];const n=typeof fn==="function"?fn(p):fn;return{...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],eleves:n}}};});setUnsaved(true);},[aCl]);
   const uEl=useCallback((id,f,v)=>sEl(p=>p.map(e=>e.id===id?{...e,[f]:v}:e)),[sEl]);
   const uNote=useCallback((id,t,m,v)=>(v!==""&&!(Number(v)>=0&&Number(v)<=BAREME))?notify("Note refusée : le barème est sur 10 (de 0 à 10).","#c00"):sEl(p=>p.map(e=>e.id!==id?e:{...e,notes:{...e.notes,[t]:{...e.notes[t],[m]:v}}})),[sEl]);
-  const rmEl=useCallback((id)=>{const el=eleves.find(e=>e.id===id);if(!window.confirm(`Supprimer définitivement ${el?.prenom||""} ${el?.nom||"cette ligne"} et ses notes ?`))return;const o=lPriv();delete o[header.classe+"#"+id];sPriv(o);sEl(p=>p.filter(e=>e.id!==id));},[sEl,header.classe,eleves]);
+  const[supEl,setSupEl]=useState(null);
+  const rmEl=useCallback((id)=>{const el=eleves.find(e=>e.id===id);setSupEl({id,classe:header.classe,nom:`${el?.prenom||""} ${el?.nom||""}`.trim()||"Ligne sans nom"});},[header.classe,eleves]);
+  const supprimerEl=()=>{const o=lPriv();delete o[supEl.classe+"#"+supEl.id];sPriv(o);sEl(p=>p.filter(e=>e.id!==supEl.id));setSupEl(null);};
   const saveMat=(nm)=>{setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],matieres:nm}}}));setUnsaved(true);setShowMat(false);notify("✅ Matières mises à jour !");};
   const addCl=(nom)=>{if(!nom.trim()||appState.availableClasses.includes(nom.trim())){notify("Classe existante ou vide.","#c05a00");return;}const n=nom.trim();setAppState(s=>({...s,availableClasses:[...s.availableClasses,n],classesData:{...s.classesData,[n]:(()=>{const m=mCl(n),ref=s.classesData[aCl];if(ref){COMMUN.forEach(k=>{m.header[k]=ref.header[k];});m.sigs={...ref.sigs,droite:m.sigs.droite};}return m;})()}}));setAClR(n);notify(`✅ Classe "${n}" ajoutée !`);};
   const jeter=(s,nom,motif)=>[{id:Date.now(),nom,motif,date:toDay(),data:s.classesData[nom]},...(s.corbeille||[])];
@@ -1326,9 +1350,10 @@ function App(){
 
     {showPD&&<PDlg isAdmin={isA} onClose={()=>setShowPD(false)} rI={rI} rAI={rAI} mat={matieres} header={header} sigs={sigs} tri={aTri} classes={appState.classesData} eleves={eI}/>}
     {showCP&&<CPwdDlg credentials={creds} setCredentials={setCreds} session={session} onClose={()=>setShowCP(false)} notify={notify}/>}
-    {showRC&&<Cfm title="⚠️ Réinitialiser la classe ?" danger msg={`Effacer tous les élèves et notes de "${aCl}" ?`} onOk={()=>{setAppState(s=>({...s,corbeille:jeter(s,aCl,"réinitialisée"),classesData:{...s.classesData,[aCl]:mCl(aCl)}}));setShowRC(false);notify("🔄 Classe réinitialisée.","#c05a00");}} onCancel={()=>setShowRC(false)}/>}
-    {showCM&&<ClsDlg availableClasses={appState.availableClasses} onAdd={addCl} onDelete={delCl} corbeille={appState.corbeille} onRestore={restCl} onClose={()=>setShowCM(false)}/>}
-    {showMat&&<MatDlg matieres={matieres} onSave={saveMat} onClose={()=>setShowMat(false)} classe={aCl}/>}
+    {showRC&&<SupProtege titre="Réinitialiser la classe ?" cible={`Classe ${aCl} : ${eleves.filter(e=>e.nom||e.prenom).length} élève(s)`} detail="Tous les élèves et toutes les notes de cette classe seront effacés." action="Réinitialiser" mdp={creds.admin.password} onOk={()=>{setAppState(s=>({...s,corbeille:jeter(s,aCl,"réinitialisée"),classesData:{...s.classesData,[aCl]:mCl(aCl)}}));setShowRC(false);notify("🔄 Classe réinitialisée.","#c05a00");}} onCancel={()=>setShowRC(false)}/>}
+    {supEl&&<SupProtege titre="Supprimer définitivement cet élève ?" cible={`${supEl.nom} (classe ${supEl.classe})`} detail="La fiche de cet élève et ses notes seront supprimées." mdp={creds.admin.password} onOk={supprimerEl} onCancel={()=>setSupEl(null)}/>}
+    {showCM&&<ClsDlg mdp={creds.admin.password} availableClasses={appState.availableClasses} onAdd={addCl} onDelete={delCl} corbeille={appState.corbeille} onRestore={restCl} onClose={()=>setShowCM(false)}/>}
+    {showMat&&<MatDlg mdp={creds.admin.password} matieres={matieres} onSave={saveMat} onClose={()=>setShowMat(false)} classe={aCl}/>}
 
     {/* BARRE NAV */}
     <div className="nav"><div className="nvi">
@@ -1423,7 +1448,7 @@ function App(){
 
 
 
-    {isA&&showRv&&<RevoirDlg revoir={revoir} isAdmin={isA} onClose={()=>setShowRv(false)}
+    {isA&&showRv&&<RevoirDlg mdp={creds.admin.password} revoir={revoir} isAdmin={isA} onClose={()=>setShowRv(false)}
       onUtiliser={c=>{setAppState(s=>poser(s,c.chemin,c.ici));majRevoir(r=>({...r,conflits:r.conflits.filter(x=>x.id!==c.id)}));}}
       onIgnorer={id=>majRevoir(r=>({conflits:r.conflits.filter(x=>x.id!==id),copies:r.copies.filter(x=>x.id!==id)}))}
       onReunir={k=>{const{d,conflits}=fusionner(null,k.d,paquet());appliquer(d);
