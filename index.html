@@ -194,7 +194,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.6.0";
+const APP_VERSION="2.7.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -1031,12 +1031,19 @@ function Login({credentials,setCredentials,onLogin}){
 
 // ═══ ONGLET SAISIE ═══
 function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmEl,onMat}){
+  const[sel,setSel]=useState({classe:aCl,ids:[]});
+  const choix=sel.classe===aCl?sel.ids.filter(id=>ranked.some(e=>e.id===id)):[];
+  const choisir=ids=>setSel({classe:aCl,ids});
+  const tous=ranked.length>0&&choix.length===ranked.length;
   return(<div style={{background:"#fff",borderRadius:8,padding:"16px 14px",boxShadow:"0 2px 12px rgba(0,0,0,.1)"}}>
     <OHdr header={header} titre={`SAISIE DES NOTES DU ${tri.toUpperCase()} TRIMESTRE`}/>
     {isAdmin&&<div style={{marginBottom:8,display:"flex",gap:8,flexWrap:"wrap"}}>
       <button onClick={onMat} style={{background:"#3a5a8a",color:"#fff",border:"none",borderRadius:5,padding:"5px 12px",cursor:"pointer",fontWeight:700,fontSize:11}}>📚 Matières ({matieres.length})</button>
     </div>}
     {isAdmin&&(()=>{const k=ranked.reduce((a,e)=>a+matieres.filter(m=>Number(e.notes[tri]?.[m])>BAREME).length,0);return k?<div role="alert" style={{background:"#fde8e8",color:"#b3261e",border:"1px solid #b3261e",borderRadius:6,padding:"6px 10px",fontSize:12,fontWeight:700}}>{k} note(s) dépassent 10. Elles sont en rouge : corrigez-les.</div>:null;})()}
+    {isAdmin&&choix.length>0&&<div className="np" style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:8}}>
+      <button className="ab" style={{background:"#9a2a1a",color:"#fff"}} onClick={()=>rmEl(choix)}>Supprimer la sélection ({choix.length})</button>
+      <button className="ab" onClick={()=>choisir([])}>Tout désélectionner</button></div>}
     <div style={{overflowX:"auto",marginTop:6}}>
       <table style={{borderCollapse:"collapse",width:"100%",fontSize:10}}>
         <thead>
@@ -1053,7 +1060,7 @@ function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmE
             <th style={{...thS,background:"#d0e6d0"}} rowSpan={2}>Tot Moy</th>
             <th style={{...thS,background:"#b8d8b8"}} rowSpan={2}>Moy Ann</th>
             <th style={thS} rowSpan={2}>Obs.</th>
-            {isAdmin&&<th style={{...thS,background:"#fdd",fontSize:9}} rowSpan={2}>✕</th>}
+            {isAdmin&&<th style={{...thS,background:"#fdd",fontSize:9,whiteSpace:"nowrap"}} rowSpan={2}><input type="checkbox" aria-label="Tout sélectionner" data-nom="Tout sélectionner" checked={tous} onChange={()=>choisir(tous?[]:ranked.map(e=>e.id))}/> ✕</th>}
           </tr>
           <tr>{matieres.map(m=><th key={m} title={m} data-plein={m} style={{...thS,background:"#e4ede4",minWidth:30}}>{abr(m)}</th>)}</tr>
         </thead>
@@ -1072,7 +1079,7 @@ function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmE
               <td style={{...tdS,textAlign:"center",fontWeight:700}}>{e.c.totalMoy!==null?fmt(e.c.totalMoy):""}</td>
               <td style={{...tdS,textAlign:"center",fontWeight:900}}>{e.c.moyAnn!==null?fmt(e.c.moyAnn):""}</td>
               <td style={{...tdS,fontSize:9,textAlign:"center"}}>{gObs(e.c[tri]?.moy)}</td>
-              {isAdmin&&<td style={tdS}><button data-nom="Supprimer l'élève" onClick={()=>rmEl(e.id)} style={{background:"#c00",color:"#fff",border:"none",borderRadius:3,cursor:"pointer",padding:"1px 5px",fontSize:10}}>✕</button></td>}
+              {isAdmin&&<td style={{...tdS,whiteSpace:"nowrap"}}><input type="checkbox" aria-label={`Sélectionner ${e.prenom||""} ${e.nom||""}`} checked={choix.includes(e.id)} onChange={()=>choisir(choix.includes(e.id)?choix.filter(x=>x!==e.id):[...choix,e.id])} style={{marginRight:6,verticalAlign:"middle"}}/><button data-nom="Supprimer l'élève" onClick={()=>rmEl([e.id])} style={{background:"#c00",color:"#fff",border:"none",borderRadius:3,cursor:"pointer",padding:"1px 5px",fontSize:10}}>✕</button></td>}
             </tr>);
           })}
         </tbody>
@@ -1293,8 +1300,8 @@ function App(){
   const uEl=useCallback((id,f,v)=>sEl(p=>p.map(e=>e.id===id?{...e,[f]:v}:e)),[sEl]);
   const uNote=useCallback((id,t,m,v)=>(v!==""&&!(Number(v)>=0&&Number(v)<=BAREME))?notify("Note refusée : le barème est sur 10 (de 0 à 10).","#c00"):sEl(p=>p.map(e=>e.id!==id?e:{...e,notes:{...e.notes,[t]:{...e.notes[t],[m]:v}}})),[sEl]);
   const[supEl,setSupEl]=useState(null);
-  const rmEl=useCallback((id)=>{const el=eleves.find(e=>e.id===id);setSupEl({id,classe:header.classe,nom:`${el?.prenom||""} ${el?.nom||""}`.trim()||"Ligne sans nom"});},[header.classe,eleves]);
-  const supprimerEl=()=>{const o=lPriv();delete o[supEl.classe+"#"+supEl.id];sPriv(o);sEl(p=>p.filter(e=>e.id!==supEl.id));setSupEl(null);};
+  const rmEl=useCallback((ids)=>{const l=eleves.filter(e=>ids.includes(e.id));if(l.length)setSupEl({classe:header.classe,ids:l.map(e=>e.id),noms:l.map(e=>`${e.prenom||""} ${e.nom||""}`.trim()||"Ligne sans nom")});},[header.classe,eleves]);
+  const supprimerEl=()=>{const o=lPriv();supEl.ids.forEach(id=>delete o[supEl.classe+"#"+id]);sPriv(o);sEl(p=>p.filter(e=>!supEl.ids.includes(e.id)));setSupEl(null);};
   const saveMat=(nm)=>{setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],matieres:nm}}}));setUnsaved(true);setShowMat(false);notify("✅ Matières mises à jour !");};
   const addCl=(nom)=>{if(!nom.trim()||appState.availableClasses.includes(nom.trim())){notify("Classe existante ou vide.","#c05a00");return;}const n=nom.trim();setAppState(s=>({...s,availableClasses:[...s.availableClasses,n],classesData:{...s.classesData,[n]:(()=>{const m=mCl(n),ref=s.classesData[aCl];if(ref){COMMUN.forEach(k=>{m.header[k]=ref.header[k];});m.sigs={...ref.sigs,droite:m.sigs.droite};}return m;})()}}));setAClR(n);notify(`✅ Classe "${n}" ajoutée !`);};
   const jeter=(s,nom,motif)=>[{id:Date.now(),nom,motif,date:toDay(),data:s.classesData[nom]},...(s.corbeille||[])];
@@ -1351,7 +1358,7 @@ function App(){
     {showPD&&<PDlg isAdmin={isA} onClose={()=>setShowPD(false)} rI={rI} rAI={rAI} mat={matieres} header={header} sigs={sigs} tri={aTri} classes={appState.classesData} eleves={eI}/>}
     {showCP&&<CPwdDlg credentials={creds} setCredentials={setCreds} session={session} onClose={()=>setShowCP(false)} notify={notify}/>}
     {showRC&&<SupProtege titre="Réinitialiser la classe ?" cible={`Classe ${aCl} : ${eleves.filter(e=>e.nom||e.prenom).length} élève(s)`} detail="Tous les élèves et toutes les notes de cette classe seront effacés." action="Réinitialiser" mdp={creds.admin.password} onOk={()=>{setAppState(s=>({...s,corbeille:jeter(s,aCl,"réinitialisée"),classesData:{...s.classesData,[aCl]:mCl(aCl)}}));setShowRC(false);notify("🔄 Classe réinitialisée.","#c05a00");}} onCancel={()=>setShowRC(false)}/>}
-    {supEl&&<SupProtege titre="Supprimer définitivement cet élève ?" cible={`${supEl.nom} (classe ${supEl.classe})`} detail="La fiche de cet élève et ses notes seront supprimées." mdp={creds.admin.password} onOk={supprimerEl} onCancel={()=>setSupEl(null)}/>}
+    {supEl&&<SupProtege titre={`Supprimer définitivement ${supEl.ids.length} élève(s) ?`} cible={<div style={{maxHeight:180,overflowY:"auto"}}><div style={{fontSize:12,marginBottom:4}}>Classe {supEl.classe}</div>{supEl.noms.map((n,i)=><div key={supEl.ids[i]}>{n}</div>)}</div>} detail="Les fiches de ces élèves et leurs notes seront supprimées." mdp={creds.admin.password} onOk={supprimerEl} onCancel={()=>setSupEl(null)}/>}
     {showCM&&<ClsDlg mdp={creds.admin.password} availableClasses={appState.availableClasses} onAdd={addCl} onDelete={delCl} corbeille={appState.corbeille} onRestore={restCl} onClose={()=>setShowCM(false)}/>}
     {showMat&&<MatDlg mdp={creds.admin.password} matieres={matieres} onSave={saveMat} onClose={()=>setShowMat(false)} classe={aCl}/>}
 
