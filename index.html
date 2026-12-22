@@ -2,8 +2,11 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"/>
 <meta name="theme-color" content="#1a3a2a"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="icon" href="icon-192.png"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
 <title>Gestion des Notes — Guinée MEPU-A</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -31,9 +34,23 @@ input:focus,select:focus{outline:2px solid #2d6a4f;}
 .rb{position:fixed;bottom:18px;left:18px;z-index:500;background:#1a3a2a;color:#f5e6c8;border:none;border-radius:50px;padding:9px 16px;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.35);}
 .rb:disabled{opacity:.3;cursor:default;}
 .sp{position:fixed;bottom:18px;right:18px;z-index:500;border:none;border-radius:50px;padding:8px 14px;font-weight:700;font-size:11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);}
-.mn{display:none;}
-@media(max-width:700px){.tb{padding:4px 8px;font-size:10px;}.ab{padding:4px 7px;font-size:10px;}.mo{padding:16px 14px;}.mn{display:flex;gap:5px;justify-content:center;margin:6px 0;flex-wrap:wrap;}}
-@media print{.rb,.nav,.mn,.sp,.np{display:none!important;}}
+tbody input,tbody select{scroll-margin:90px 30px 110px;}
+.rv{position:fixed;bottom:58px;right:18px;z-index:500;background:#f5c842;color:#1a1208;border:none;border-radius:50px;padding:7px 12px;font-weight:800;font-size:11px;cursor:pointer;}
+body.grille-on .rv{display:none;}
+.inst{position:fixed;bottom:58px;left:18px;z-index:500;background:#f5e6c8;color:#1a3a2a;border:2px solid #1a3a2a;border-radius:50px;padding:7px 12px;font-weight:800;font-size:11px;cursor:pointer;}
+body.grille-on .inst{display:none;}
+.pave{position:fixed;left:0;right:0;bottom:0;z-index:900;background:#1a3a2a;padding:4px 6px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 10px rgba(0,0,0,.35);}
+.pave[hidden]{display:none;}
+.pave-t{color:#f5e6c8;font-size:11px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px;}
+.pave-b{display:flex;gap:6px;max-width:480px;margin:0 auto;}
+.pave button{flex:1;height:40px;border:none;border-radius:6px;background:#f5e6c8;color:#1a3a2a;font-size:16px;font-weight:700;touch-action:manipulation;}
+.pave button:last-child{background:#f5c842;}
+body.grille-on .rb{display:none;}
+body.grille-on .sp{top:2px;right:2px;bottom:auto;padding:2px 7px;font-size:9px;}
+body.grille-on .ct{padding-bottom:260px;}
+body.grille-on .nav{position:static;}
+@media(max-width:700px){.tb{padding:4px 8px;font-size:10px;}.ab{padding:4px 7px;font-size:10px;}.mo{padding:16px 14px;}}
+@media print{.rb,.nav,.pave,.sp,.np{display:none!important;}}
 </style>
 </head>
 <body>
@@ -46,8 +63,109 @@ const SURL="https://fxscenpaijvigxwzqgzg.supabase.co";
 const SKEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4c2NlbnBhaWp2aWd4d3pxZ3pnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDIyNjUsImV4cCI6MjA5MTQxODI2NX0.jzIPborhvZOfR3syeLfPsjqjhNGU9r3CBoAMFv-rRQk";
 const sb=window.supabase.createClient(SURL,SKEY);
 const UID="saram-tech-admin";
-async function dbSave(d){try{const{error}=await sb.from("gestion_notes").upsert({user_id:UID,data:d,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)throw error;return true;}catch(e){console.error("SAVE:",e.message);return false;}}
-async function dbLoad(){try{const{data,error}=await sb.from("gestion_notes").select("data").eq("user_id",UID).maybeSingle();if(error)throw error;return data?.data||null;}catch(e){console.error("LOAD:",e.message);return null;}}
+// ═══ SYNCHRONISATION MULTI-APPAREILS ═══
+// Règle : on compare l'ancêtre commun (dernière synchro), cet appareil et la base. Rien n'est jamais perdu.
+const PROTO=2;
+let dernierUid=0;
+function uid(){let n=Date.now()*1000+Math.floor(Math.random()*1000);if(n<=dernierUid)n=dernierUid+1;return dernierUid=n;} // unique d'un appareil à l'autre
+const delai=ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal;};
+const tableNotes=()=>sb.from("gestion_notes");
+async function dbVersion(){const{data,error}=await tableNotes().select("updated_at").eq("user_id",UID).abortSignal(delai(15000)).maybeSingle();if(error)throw error;return data?.updated_at||null;}
+async function dbLire(){const{data,error}=await tableNotes().select("data,updated_at").eq("user_id",UID).abortSignal(delai(30000)).maybeSingle();if(error)throw error;return data;}
+// écriture conditionnelle : refusée (null) si un autre appareil a écrit entre-temps
+async function dbEcrire(d,version){
+  const ligne={user_id:UID,data:d,updated_at:new Date().toISOString()};
+  const q=version?tableNotes().update(ligne).eq("user_id",UID).eq("updated_at",version):tableNotes().insert(ligne);
+  const{data,error}=await q.select("updated_at").abortSignal(delai(30000));
+  if(error){if(error.code==="23505")return null;throw error;}
+  return data&&data[0]?data[0].updated_at:null;
+}
+const lireJ=(k,def)=>{try{return JSON.parse(localStorage.getItem(k))||def;}catch(e){return def;}};
+const ecrireJ=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}};
+const estObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const emp=v=>JSON.stringify(v,(k,x)=>estObj(x)?Object.keys(x).sort().reduce((o,c)=>(o[c]=x[c],o),{}):x); // la base réordonne les clés
+const egal=(a,b)=>emp(a)===emp(b);
+const vide=v=>v===undefined||v===null||v==="";
+const remplie=e=>!!(e&&((e.prenom||"").trim()||(e.nom||"").trim()||(e.matricule||"").trim()||Object.values(e.notes||{}).some(n=>Object.values(n||{}).some(v=>v!==""))));
+// données utiles seulement : sans lignes vides ni compteurs techniques
+function net(d){
+  if(!d)return d;
+  const{_rev,_proto,_annee,classesData,...r}=d,cd={};
+  Object.entries(classesData||{}).forEach(([k,c])=>{const{nextId,...x}=c;cd[k]={...x,matieres:c.matieres||getMD(k),eleves:(c.eleves||[]).filter(remplie)};});
+  return{...r,classesData:cd,availableClasses:r.availableClasses||Object.keys(cd),corbeille:r.corbeille||[]};
+}
+const nomCle=e=>((e.prenom||"")+"|"+(e.nom||"")).trim().toLowerCase().replace(/\s+/g," ");
+const memeEleve=(a,b)=>nomCle(a)===nomCle(b)&&(!a.matricule||!b.matricule||a.matricule===b.matricule);
+function fusion(b,l,r,chemin,conflits){
+  if(egal(l,r))return l;
+  if(b!==undefined&&egal(l,b))return r;
+  if(b!==undefined&&egal(r,b))return l;
+  if(l===undefined)return r;          // ajouté ailleurs, ou modifié ailleurs après suppression ici
+  if(r===undefined)return l;          // ajouté ici, ou modifié ici après suppression ailleurs
+  const cle=chemin[chemin.length-1];
+  if(Array.isArray(l)&&Array.isArray(r)){
+    const B=Array.isArray(b)?b:[];
+    if(cle==="matieres"||cle==="availableClasses")
+      return[...new Set([...r,...l])].filter(x=>(l.includes(x)&&r.includes(x))||!B.includes(x));
+    if([...l,...r].every(x=>estObj(x)&&x.id!==undefined))return fusionListe(B,l,r,chemin,conflits);
+  }
+  if(estObj(l)&&estObj(r)){
+    const o={};
+    new Set([...Object.keys(r),...Object.keys(l)]).forEach(k=>{const v=fusion(estObj(b)?b[k]:undefined,l[k],r[k],[...chemin,k],conflits);if(v!==undefined)o[k]=v;});
+    return o;
+  }
+  if(vide(l))return r;
+  if(vide(r))return l;
+  if(chemin[0]!=="credentials")conflits.push({chemin,ici:l,ligne:r}); // la valeur en ligne est gardée, l'autre est notée
+  return r;
+}
+function fusionListe(b,l,r,chemin,conflits){
+  const B=new Map(b.map(x=>[x.id,x])),L=new Map(l.map(x=>[x.id,x]));
+  const eleves=chemin[chemin.length-1]==="eleves",pris=new Set(),res=[];
+  r.forEach(x=>{
+    let y=L.get(x.id);const a=B.get(x.id);
+    if(eleves&&!a){ // deux appareils ont pu créer chacun leur élève
+      if(y&&!memeEleve(x,y))y=undefined;
+      if(!y&&remplie(x))y=l.find(z=>!B.has(z.id)&&!pris.has(z.id)&&memeEleve(x,z));
+    }
+    if(y){pris.add(y.id);res.push({...fusion(a,{...y,id:x.id},x,[...chemin,{id:x.id}],conflits),id:x.id});}
+    else if(!a||!egal(a,x))res.push(x); // nouveau, ou modifié depuis ; sinon supprimé ici
+  });
+  l.forEach(y=>{
+    if(pris.has(y.id))return;
+    const a=B.get(y.id);
+    if(res.some(x=>x.id===y.id)){if(!a)res.push({...y,id:uid()});return;} // même numéro, deux élèves différents
+    if(!a||!egal(a,y))res.push(y);
+  });
+  return res;
+}
+function fusionner(base,ici,ligne){
+  const conflits=[],d=fusion(base?net(base):undefined,net(ici),net(ligne),[],conflits);
+  const noms=Object.keys(d.classesData);
+  d.availableClasses=[...d.availableClasses.filter(n=>noms.includes(n)),...noms.filter(n=>!d.availableClasses.includes(n))];
+  return{d,conflits};
+}
+// remet les valeurs par défaut utiles à l'écran et garde la ligne de saisie en cours
+function pourEcran(d,actuel){
+  const cd={};
+  Object.entries(d.classesData).forEach(([k,c])=>{
+    const av=actuel?.classesData?.[k]?.eleves,der=av&&av[av.length-1];
+    cd[k]={...c,matieres:c.matieres||getMD(k),eleves:[...(c.eleves||[]).filter(remplie),der&&!remplie(der)?der:mEl()]};
+  });
+  return{...d,classesData:cd};
+}
+function poser(obj,chemin,val){
+  if(!chemin.length)return val;
+  const[k,...s]=chemin;
+  if(estObj(k))return obj.map(x=>x.id===k.id?poser(x,s,val):x);
+  return{...obj,[k]:poser(obj?.[k]??{},s,val)};
+}
+function libelle(d,chemin){
+  return chemin.filter(k=>k!=="classesData"&&k!=="eleves"&&k!=="notes").map((k,i,t)=>{
+    if(!estObj(k))return k;
+    const e=Object.values(d.classesData).flatMap(c=>c.eleves).find(x=>x.id===k.id);return e?`${e.prenom} ${e.nom}`:"élève";
+  }).join(" · ");
+}
 
 // ═══ CONSTANTES ═══
 const MCE=["Calcul","Dessin","Dictée et Questions","Écriture","Éducation Civique et Morale","Géographie","Histoire","Lecture","Récitation et Chant","Rédaction"];
@@ -62,8 +180,8 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="1.8.1";
-const APP_BUILD="21/12/2026";
+const APP_VERSION="2.1.0";
+const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 async function fetchRemoteVersion(){
@@ -76,11 +194,33 @@ async function fetchRemoteVersion(){
     return m?m[1]:null;
   }catch(e){return null;}
 }
+// La copie hors connexion n'est jamais effacée : on ne la remplace qu'après avoir reçu la nouvelle page
 async function applyUpdate(){
-  try{if("serviceWorker"in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().then(()=>r.unregister()).catch(()=>{})));}}catch(e){}
-  try{if("caches"in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}}catch(e){}
-  location.reload();
+  try{
+    const r=await fetch(location.href.split("#")[0].split("?")[0]+"?_v="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error(r.status);
+    const t=await r.clone().text();
+    if(!t.includes("APP_VERSION"))throw new Error("page inattendue");
+    if("caches"in window)await (await caches.open("gn-notes-1")).put("./index.html",r);
+    location.reload();
+  }catch(e){alert("Mise à jour impossible sans bonne connexion. L'application actuelle reste utilisable.");location.reload();}
 }
+
+// ═══ INSTALLATION ET HORS CONNEXION ═══
+function annonce(texte){const t=document.createElement("div");t.setAttribute("role","status");t.textContent=texte;
+  t.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:#1a3a2a;color:#fff;font:700 13px Arial,sans-serif;padding:9px 14px;border-radius:8px;width:max-content;max-width:90vw;text-align:center;";
+  document.body.appendChild(t);setTimeout(()=>t.remove(),6000);}
+if("serviceWorker"in navigator&&/^https?:/.test(location.protocol)){
+  navigator.serviceWorker.register("sw.js").catch(e=>console.error("SW:",e.message));
+  navigator.serviceWorker.ready.then(()=>{try{if(!localStorage.getItem("gn_horsligne")){localStorage.setItem("gn_horsligne","1");annonce("✅ Application prête à fonctionner hors connexion");}}catch(e){}});
+}
+try{navigator.storage?.persist?.();}catch(e){} // demande au téléphone de ne pas effacer les données
+window.addEventListener("beforeinstallprompt",ev=>{
+  ev.preventDefault();document.querySelector(".inst")?.remove();
+  const b=document.createElement("button");b.type="button";b.className="inst";b.textContent="📲 Installer";
+  b.onclick=async()=>{b.remove();await ev.prompt();};document.body.appendChild(b);
+});
+window.addEventListener("appinstalled",()=>document.querySelector(".inst")?.remove());
 
 // ═══ MOTS DE PASSE : SUGGESTION + ENREGISTREMENT ═══
 function genPwd(n=12){
@@ -104,7 +244,7 @@ function labelOf(el){
 function colName(td){
   const tbl=td.closest("table");if(!tbl||!tbl.tHead)return"";
   const cols=[],occ={};
-  Array.from(tbl.tHead.rows).forEach((r,ri)=>{let ci=0;Array.from(r.cells).forEach(c=>{while(occ[ri+","+ci])ci++;const cs=c.colSpan||1,rs=c.rowSpan||1;for(let k=0;k<cs;k++){cols[ci+k]=cleanTxt(c.textContent);for(let q=1;q<rs;q++)occ[(ri+q)+","+(ci+k)]=1;}ci+=cs;});});
+  Array.from(tbl.tHead.rows).forEach((r,ri)=>{let ci=0;Array.from(r.cells).forEach(c=>{while(occ[ri+","+ci])ci++;const cs=c.colSpan||1,rs=c.rowSpan||1;for(let k=0;k<cs;k++){cols[ci+k]=cleanTxt(c.dataset.plein||c.textContent);for(let q=1;q<rs;q++)occ[(ri+q)+","+(ci+k)]=1;}ci+=cs;});});
   let idx=0;for(const c of Array.from(td.parentElement.cells)){if(c===td)break;idx+=c.colSpan||1;}
   return cols[idx]||"";
 }
@@ -153,14 +293,107 @@ function startNoms(){
   return()=>{clearTimeout(hideT);document.removeEventListener("mouseover",over);document.removeEventListener("mousemove",move);document.removeEventListener("mouseout",out);document.removeEventListener("touchstart",touch);document.removeEventListener("focusin",foc);document.removeEventListener("focusout",blur);window.removeEventListener("scroll",hide,true);tip.remove();};
 }
 
+// ═══ EN-TÊTES COMPACTS : abréviations (nom complet au survol) ═══
+const ABR={"calcul":"Calc.","dessin":"Dess.","dictée et questions":"Dictée","dictée et quest":"Dictée","écriture":"Écrit.","éducation civique et morale":"ECM","géographie":"Géo.","histoire":"Hist.","lecture":"Lect.","récitation et chant":"Récit.","r.chant":"Chant","rédaction":"Rédac.","exercices sensoriels":"Ex. sens.","langage":"Lang.","sciences":"Scien.","trimestre":"Trim.","total général":"Total","moyennes annuelles":"Moy. ann."};
+const abr=t=>ABR[String(t).toLowerCase()]||(String(t).length>8?String(t).slice(0,6)+".":String(t));
+const thM=t=>`<th class="mat">${esc(abr(t))}</th>`;
+
+// ═══ DÉPLACEMENT ENTRE CELLULES (clavier physique, clavier tactile, pavé de flèches) ═══
+const CHAMPS='input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=hidden]):not([disabled]):not([readonly]),select:not([disabled])';
+const estChamp=el=>!!(el&&el.matches&&el.matches(CHAMPS)&&el.closest("tbody td"));
+const tactile=()=>window.matchMedia("(pointer: coarse)").matches||window.innerWidth<=700;
+function voisin(el,dir){
+  const tb=el.closest("table");
+  const g=Array.from(tb.tBodies).flatMap(b=>Array.from(b.rows)).map(r=>Array.from(r.querySelectorAll(CHAMPS))).filter(r=>r.length);
+  if(dir==="prev"||dir==="next"){const l=g.flat();return l[l.indexOf(el)+(dir==="next"?1:-1)];}
+  const r=g.findIndex(x=>x.includes(el)),ligne=g[r+(dir==="down"?1:-1)];
+  if(!ligne)return;
+  const col=el.closest("td").cellIndex;
+  return ligne.find(x=>x.closest("td").cellIndex===col)||ligne[g[r].indexOf(el)];
+}
+function startGrille(){
+  const pave=document.createElement("div");pave.className="pave";pave.setAttribute("data-muet","1");pave.hidden=true;
+  const titre=document.createElement("div");titre.className="pave-t";const barre=document.createElement("div");barre.className="pave-b";
+  pave.append(titre,barre);document.body.appendChild(pave);
+  let cour=null,minuterie=null;
+  const placer=()=>{const v=window.visualViewport;pave.style.bottom=(v?Math.max(0,window.innerHeight-v.height-v.offsetTop):0)+"px";};
+  const montrer=el=>{
+    el.scrollIntoView({block:"nearest",inline:"nearest"});
+    const r=el.getBoundingClientRect(),nav=document.querySelector(".nav"),v=window.visualViewport;
+    const haut=Math.max(0,nav?nav.getBoundingClientRect().bottom:0)+6;
+    const bas=(pave.hidden?(v?v.offsetTop+v.height:window.innerHeight):pave.getBoundingClientRect().top)-6;
+    if(r.top<haut)window.scrollBy(0,r.top-haut);else if(r.bottom>bas)window.scrollBy(0,r.bottom-bas);
+  };
+  const fermer=()=>{pave.hidden=true;document.body.classList.remove("grille-on");};
+  const aller=(el,dir)=>{
+    const t=voisin(el,dir);if(!t)return false;
+    t.focus({preventScroll:true});
+    if(t.tagName==="INPUT"&&t.type!=="date"){
+      if(t.classList.contains("ni")||!tactile())t.select();else t.setSelectionRange(t.value.length,t.value.length);
+    }
+    montrer(t);return true;
+  };
+  const touche=e=>{
+    const el=e.target,k=e.key;
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||!estChamp(el))return;
+    const date=el.type==="date",liste=el.tagName==="SELECT";
+    if(k==="Enter"){e.preventDefault();aller(el,e.shiftKey?"up":"down");return;}
+    if(date)return; // les champs date gardent Tab et les flèches pour jour / mois / année
+    if(k==="Tab"){if(aller(el,e.shiftKey?"prev":"next"))e.preventDefault();return;}
+    if(k==="F2"&&!liste){el.setSelectionRange(el.value.length,el.value.length);return;}
+    if(e.shiftKey)return;
+    if(k==="ArrowUp"||k==="ArrowDown"){e.preventDefault();aller(el,k==="ArrowUp"?"up":"down");return;}
+    if(k!=="ArrowLeft"&&k!=="ArrowRight")return;
+    if(!liste){ // dans un texte, la flèche déplace d'abord le curseur, puis change de cellule au bord
+      const a=el.selectionStart,b=el.selectionEnd,n=el.value.length,tout=a===0&&b===n,bord=k==="ArrowLeft"?b===0:a===n;
+      if(!tout&&!bord)return;
+    }
+    e.preventDefault();aller(el,k==="ArrowLeft"?"prev":"next");
+  };
+  [["◀","prev","Cellule précédente"],["▲","up","Ligne du dessus"],["▼","down","Ligne du dessous"],["▶","next","Cellule suivante"],["✓","ok","Terminer la saisie"]].forEach(([txt,dir,nom])=>{
+    const b=document.createElement("button");b.type="button";b.textContent=txt;b.setAttribute("aria-label",nom);
+    const garder=e=>e.preventDefault(); // le clavier du téléphone reste ouvert
+    b.addEventListener("pointerdown",garder);b.addEventListener("mousedown",garder);
+    b.addEventListener("click",()=>{if(!cour||!cour.isConnected)return fermer();if(dir==="ok"){cour.blur();fermer();}else aller(cour,dir);});
+    barre.appendChild(b);
+  });
+  const entree=e=>{
+    const el=e.target;if(!estChamp(el))return;
+    clearTimeout(minuterie);cour=el;
+    if(el.tagName==="INPUT"){el.enterKeyHint="next";if(el.classList.contains("ni"))setTimeout(()=>{if(document.activeElement===el)el.select();},0);}
+    if(tactile()){titre.textContent=nomEl(el);pave.hidden=false;document.body.classList.add("grille-on");placer();setTimeout(()=>{if(document.activeElement===el)montrer(el);},250);}
+  };
+  const sortie=()=>{clearTimeout(minuterie);minuterie=setTimeout(()=>{if(!estChamp(document.activeElement)&&!pave.contains(document.activeElement))fermer();},150);};
+  const v=window.visualViewport;
+  document.addEventListener("keydown",touche);document.addEventListener("focusin",entree);document.addEventListener("focusout",sortie);
+  v&&v.addEventListener("resize",placer);v&&v.addEventListener("scroll",placer);
+  return()=>{clearTimeout(minuterie);document.removeEventListener("keydown",touche);document.removeEventListener("focusin",entree);document.removeEventListener("focusout",sortie);v&&v.removeEventListener("resize",placer);v&&v.removeEventListener("scroll",placer);fermer();pave.remove();};
+}
+
+function RevoirDlg({revoir,isAdmin,onClose,onUtiliser,onIgnorer,onReunir}){
+  const b={border:"none",borderRadius:5,padding:"6px 10px",cursor:"pointer",fontWeight:700,fontSize:11},carte={border:"1px solid #ccc",borderRadius:6,padding:8,marginBottom:8,fontSize:12};
+  const txt=v=>typeof v==="object"?JSON.stringify(v):String(v);
+  return(<div className="mb"><div className="mo">
+    <div style={{fontWeight:800,fontSize:15,marginBottom:8,color:"#1a3a2a"}}>À vérifier</div>
+    {revoir.conflits.map(c=><div key={c.id} style={carte}><b>{c.titre}</b><div>En ligne (gardé) : <b>{txt(c.ligne)}</b></div><div>Cet appareil : <b>{txt(c.ici)}</b></div>
+      <div style={{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}}>{isAdmin&&<button style={{...b,background:"#f5c842"}} onClick={()=>onUtiliser(c)}>Prendre celle de cet appareil</button>}<button style={b} onClick={()=>onIgnorer(c.id)}>Garder celle en ligne</button></div></div>)}
+    {revoir.copies.map(k=><div key={k.id} style={carte}><b>Copie mise de côté le {k.date}</b><div>Origine : {k.motif}</div>
+      <div style={{display:"flex",gap:6,marginTop:6,flexWrap:"wrap"}}><button style={{...b,background:"#2d6a4f",color:"#fff"}} onClick={()=>sauver(new Blob([JSON.stringify(k.d,null,1)],{type:"application/json"}),`copie_notes_${k.id}.json`)}>Télécharger</button>
+      {isAdmin&&<button style={{...b,background:"#f5c842"}} onClick={()=>{if(window.confirm("Ajouter à la base ce qui manque depuis cette copie ? Les valeurs en ligne sont conservées."))onReunir(k);}}>Ajouter à la base</button>}
+      <button style={b} onClick={()=>{if(window.confirm("Supprimer définitivement cette copie ?"))onIgnorer(k.id);}}>Supprimer</button></div></div>)}
+    <button style={{...b,width:"100%"}} onClick={onClose}>Fermer</button>
+  </div></div>);
+}
+
 function UpdBar({newV,onUpd,onLater,busy}){return(<div style={{position:"fixed",top:0,left:0,right:0,zIndex:10000,background:"#f5c842",color:"#1a1208",padding:"8px 12px",display:"flex",alignItems:"center",justifyContent:"center",gap:10,flexWrap:"wrap",fontSize:12,fontWeight:700,boxShadow:"0 2px 10px rgba(0,0,0,.3)"}}><span>🆕 Nouvelle version disponible : v{newV} (vous utilisez v{APP_VERSION})</span><button onClick={onUpd} disabled={busy} style={{background:"#1a3a2a",color:"#fff",border:"none",borderRadius:5,padding:"5px 12px",cursor:"pointer",fontWeight:800,fontSize:11}}>{busy?"⏳ Mise à jour...":"🔄 Mettre à jour"}</button><button onClick={onLater} style={{background:"transparent",border:"1px solid #1a1208",borderRadius:5,padding:"4px 10px",cursor:"pointer",fontWeight:700,fontSize:11}}>Plus tard</button></div>);}
 
 const isCP=cl=>CCP.includes(cl.replace(/\s+[A-Z]+$/,"").trim());
 const getMD=cl=>isCP(cl)?[...MCP]:[...MCE];
 const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const BAREME=10;
 const isAd=m=>m!==null&&Number(m)>=5;
 function fmt(v){if(v===null||v===undefined||v==="")return"";const n=Math.round(Number(v)*100)/100;return Number.isInteger(n)?String(n):n.toFixed(2).replace(/\.?0+$/,"");}
-function gObs(m){if(m===null||m==="")return"";const v=Number(m);if(v>=16)return"Excellent";if(v>=14)return"Très Bien";if(v>=12)return"Bien";if(v>=10)return"Assez Bien";if(v>=5)return"Passable";return"Non admis";}
+function gObs(m){if(m===null||m==="")return"";const v=Number(m);if(v>=8)return"Excellent";if(v>=7)return"Très Bien";if(v>=6)return"Bien";if(v>=5)return"Assez Bien";return"Non admis";}
 function toDay(){const d=new Date();return`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;}
 function lLoc(){try{const r=localStorage.getItem(SK);return r?JSON.parse(r):null;}catch{return null;}}
 function sLoc(d){try{localStorage.setItem(SK,JSON.stringify(d));}catch(e){}}
@@ -234,8 +467,7 @@ async function xlsx(pages,nom){
 }
 function dl(pages,fmtF,nom){
   nom=nom.replace(/[^\wÀ-ÿ-]+/g,"_");
-  if(fmtF==="doc"){const C={"N° MATRICULE":"N°","TRIMESTRE":"Tr.","LECTURE":"Lect.","DICTÉE et QUEST":"Dict.","RÉDACTION":"Réd.","GÉOGRAPHIE":"Géo.","ÉCRITURE":"Écr.","HISTOIRE":"Hist.","CALCUL":"Calc.","SCIENCES":"Sc.","R.CHANT":"Chant","DESSIN":"Des.","TOTAL GÉNÉRAL":"Total","MOYENNES ANNUELLES":"Moy."};
-    pages=pages.map(p=>!p.html.includes("vertical-rl")?p:{...p,html:p.html.replace(/<th([^>]*)>([^<]+)<\/th>/g,(m,a,t)=>`<th${a.replace(/ style="[^"]*"/,"")}>${C[t]||t}</th>`).replace(/font-size:8pt/g,"font-size:7pt")});}
+  if(fmtF==="doc")pages=pages.map(p=>p.html.includes('class="mat"')?{...p,html:p.html.replace(/font-size:8pt/g,"font-size:7pt")}:p);
   if(fmtF==="xls"){xlsx(pages,nom).catch(e=>alert("Export Excel impossible : "+e.message));return;}
   const land=pages.some(p=>p.land),ms=fmtF==="doc"?' xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"':"";
   const doc=`<!DOCTYPE html><html${ms}><head><meta charset="utf-8"><style>@page{size:A4 ${land?"landscape":"portrait"};margin:10mm 12mm}@page S{size:${land?"297mm 210mm":"210mm 297mm"};margin:10mm 12mm}div.S{page:S}${BPS}</style></head><body><div class="S">${pages.map(p=>p.html).join('<br style="page-break-before:always">').replace(/<table(?! width="100%")/g,'<table border="1" width="100%" cellspacing="0"').replace(/height:(\d+)px/g,(m,h)=>m).replace(/<img ([^>]*?)style="height:(\d+)px/g,'<img height="$2" $1style="height:$2px')}</div></body></html>`;
@@ -257,7 +489,7 @@ function lgV(n,c){return Array.from({length:n},()=>`<tr class="lg">${Array.from(
 
 function pSaisie({header,sigs,ranked,mat,tri,opts={}}){
   const{nb=ranked.length,interl=false,vierge=false}=opts;
-  const hC=`<th>N°</th><th>Rang</th><th style="min-width:80px">Prénoms</th><th style="min-width:70px">NOM</th><th>Sexe</th>${mat.map(m=>`<th style="writing-mode:vertical-rl;transform:rotate(180deg);min-width:24px;font-size:8pt">${m}</th>`).join("")}<th>Total</th><th>Moy T1</th><th>Moy T2</th><th>Moy T3</th><th>Tot Moy</th><th>Moy Ann.</th><th>Obs.</th>`;
+  const hC=`<th>N°</th><th>Rang</th><th style="min-width:80px">Prénoms</th><th style="min-width:70px">NOM</th><th>Sexe</th>${mat.map(thM).join("")}<th>Total</th><th>Moy T1</th><th>Moy T2</th><th>Moy T3</th><th>Tot Moy</th><th>Moy Ann.</th><th>Obs.</th>`;
   let rows="";
   if(!vierge){
     ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"font-weight:bold":"";const n=e.notes[tri]||{};const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;rows+=`<tr style="background:${i%2===0?"#fff":"#f9f9f9"}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="${fw}">${cap(e.prenom)}</td><td style="${fw}">${e.nom.toUpperCase()}</td><td style="text-align:center">${e.sexe}</td>${mat.map(m=>`<td style="text-align:center">${n[m]??""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td>${TR.map(t=>`<td style="text-align:center">${e.c[t]?.moy!==null?fmt(e.c[t].moy):""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c.totalMoy!==null?fmt(e.c.totalMoy):""}</td><td style="text-align:center;font-weight:900">${e.c.moyAnn!==null?fmt(e.c.moyAnn):""}</td><td style="font-size:8pt">${gObs(e.c[tri]?.moy)}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="${mat.length+13}"></td></tr>`;});
@@ -295,7 +527,7 @@ const annMat=(e,m)=>{const v=TR.map(t=>(e.notes[t]||{})[m]);if(v.every(x=>x===un
 function pNotesMat({header,sigs,ranked,mat,tri,opts={}}){
   const{vierge=false,nb=ranked.length}=opts;const l=vierge?[]:ranked.slice(0,nb);
   const rows=l.map((e,i)=>{return`<tr><td>${i+1}</td><td>${String(e.matricule||"").replace(/</g,"&lt;")}</td><td>${cap(e.prenom)}</td><td>${e.nom.toUpperCase()}</td><td style="text-align:center">${e.sexe==="M"?"G":e.sexe}</td>${mat.map(m=>`<td style="text-align:center">${annMat(e,m)}</td>`).join("")}</tr>`;}).join("")+vides(l.length,nb,5+mat.length);
-  oPW(`${bHdr(header)}${bTit("MOYENNES PAR MATIÈRE",header.annee)}<table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">MATRICULE</th><th rowspan="2">PRÉNOMS</th><th rowspan="2">NOM</th><th rowspan="2">SEXE</th><th colspan="${mat.length}">MATIÈRES</th></tr><tr>${mat.map(m=>`<th>${m}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${bSig(header,sigs)}`,true);
+  oPW(`${bHdr(header)}${bTit("MOYENNES PAR MATIÈRE",header.annee)}<table style="font-size:8pt"><thead><tr><th rowspan="2">N°</th><th rowspan="2">MATRICULE</th><th rowspan="2">PRÉNOMS</th><th rowspan="2">NOM</th><th rowspan="2">SEXE</th><th colspan="${mat.length}">MATIÈRES</th></tr><tr>${mat.map(thM).join("")}</tr></thead><tbody>${rows}</tbody></table>${bSig(header,sigs)}`,true);
 }
 function pSynth({header,classes,tri,opts={}}){
   const ann=tri==="ann",v=opts.vierge,T={};const keys=["ins","comp","nComp","avec","sans"];
@@ -316,7 +548,7 @@ function expXls(ranked,header,tri,mat){
 }
 
 // ═══ ÉTAT INITIAL ═══
-const mEl=id=>({id,prenom:"",nom:"",sexe:"M",notes:{"1er":{},"2ème":{},"3ème":{}}});
+const mEl=()=>({id:uid(),prenom:"",nom:"",sexe:"M",notes:{"1er":{},"2ème":{},"3ème":{}}});
 // Année scolaire selon la date du jour : elle change au 1er septembre
 function anneeSco(){const d=new Date(),a=d.getFullYear()-(d.getMonth()<8?1:0);return`${a} - ${a+1}`;}
 const mHdr=(cl="1ère Année A")=>({mepu:"MEPU-A",ire:"Mamou",dpe:"Mamou",dsee:"Boulliwel",ep:"",classe:cl,annee:anneeSco(),lieu:"Boulliwel"});
@@ -327,9 +559,9 @@ function bDef(){const dc=["1ère Année A","2ème Année A","3ème Année A"];co
 // ═══ STYLES INLINE ═══
 const cL={fontSize:9,fontWeight:800,letterSpacing:.8,color:"#8a6520",textTransform:"uppercase"};
 const cI={border:"1.5px solid #d4b86a",borderRadius:3,padding:"4px 7px",fontSize:12,fontFamily:"Arial,sans-serif"};
-const thS={border:"1px solid #999",padding:"4px 3px",textAlign:"center",fontWeight:700,fontSize:9,background:"#f0f0f0",whiteSpace:"nowrap"};
+const thS={border:"1px solid #999",padding:"1px 3px",lineHeight:1.15,textAlign:"center",fontWeight:700,fontSize:9,background:"#f0f0f0",whiteSpace:"nowrap"};
 const tdS={border:"1px solid #ccc",padding:"1px 2px",fontSize:10};
-const thP={border:"1px solid #999",padding:"5px",textAlign:"center",fontWeight:700,fontSize:11,background:"#f0f0f0"};
+const thP={border:"1px solid #999",padding:"1px 4px",lineHeight:1.15,textAlign:"center",fontWeight:700,fontSize:11,background:"#f0f0f0"};
 const tdP={border:"1px solid #ccc",padding:"3px 5px",fontSize:11};
 
 // ═══ COMPOSANTS PARTAGÉS ═══
@@ -378,7 +610,7 @@ function pCahier({header:h,sigs,eleves,mat,opts}){
   const V=x=>x===null||x===undefined?"":fmt(x);
   const bloc=(e,i)=>{const r=e&&cEl(e,mat);return[0,1,2,3].map(k=>{const t=TR[k],q=t&&e&&rg[k].find(x=>x.id===e.id);
     return`<tr style="${k===0?"border-top:3px solid #000":""}">${k===0?`<td rowspan="4">${i+1}<br>${esc(e?.matricule)}</td><td rowspan="4">${nomC(e)}</td>`:""}<td>${t?k+1:"Moy"}</td>${DISC.map(([,m])=>`<td>${!e?"":t?esc(e.notes[t]?.[m]):annMat(e,m)}</td>`).join("")}<td>${t&&r?V(r.c[t].total):""}</td><td>${q?q.rang:""}</td><td>${q&&q.c[t].moy!==null?gObs(q.c[t].moy):""}</td>${k===0?`<td rowspan="4"><b>${r?V(r.c.moyAnn):""}</b></td>`:""}</tr>`;}).join("");};
-  const v=t=>`<th style="writing-mode:vertical-rl;transform:rotate(180deg);height:90px">${t}</th>`;
+  const v=thM;
   const tete=`<thead><tr><th>N° MATRICULE</th><th>PRÉNOMS ET NOM</th>${v("TRIMESTRE")}${DISC.map(([x])=>v(x)).join("")}${v("TOTAL GÉNÉRAL")}${v("RANG")}<th>OBS.</th>${v("MOYENNES ANNUELLES")}</tr></thead>`;
   const pages=[];for(let i=0;i<l.length;i+=6)pages.push(`<table style="font-size:8pt;text-align:center">${tete}<tbody>${l.slice(i,i+6).map((e,j)=>bloc(e,i+j)).join("")}</tbody></table>`);
   oPW(couv(h,"CAHIER DES COMPOSITIONS")+SAUT+pages.join(SAUT)+`<div style="display:flex;justify-content:space-between;margin-top:10px"><b>Le/La Chargé(e) de Classe</b><b>Le DIRECTEUR<br>${esc(sigs.centre.nom)}</b></div>`,true);
@@ -719,33 +951,15 @@ function Login({credentials,setCredentials,onLogin}){
 
 // ═══ ONGLET SAISIE ═══
 function SaisieTab({imp,header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,addEl,rmEl,mSave,unsaved,onMat}){
-  const tRef=useRef(null);
-  const[mIF,setMIF]=useState({row:0,col:0});
-  const[mNF,setMNF]=useState({row:0,col:0});
-  const gII=()=>tRef.current?Array.from(tRef.current.querySelectorAll(".ii")):[];
-  const gNI=()=>tRef.current?Array.from(tRef.current.querySelectorAll(".ni")):[];
-  const hIK=(e,ri,col)=>{const d=e.key==="ArrowDown"||e.key==="Enter"?1:e.key==="ArrowUp"?-1:0;if(!d)return;e.preventDefault();const t=gII().find(el=>el.dataset.row===String(ri+d)&&el.dataset.col===String(col));if(t)t.focus();};
-  const hNK=(e,ri,ci)=>{const nr=ranked.length;const nc=matieres.length;let r=ri,c=ci;if(e.key==="ArrowRight"||(e.key==="Tab"&&!e.shiftKey)){e.preventDefault();c=ci+1;if(c>=nc){c=0;r=Math.min(ri+1,nr-1);}}else if(e.key==="ArrowLeft"||(e.key==="Tab"&&e.shiftKey)){e.preventDefault();c=ci-1;if(c<0){c=nc-1;r=Math.max(ri-1,0);}}else if(e.key==="ArrowDown"||e.key==="Enter"){e.preventDefault();r=Math.min(ri+1,nr-1);}else if(e.key==="ArrowUp"){e.preventDefault();r=Math.max(ri-1,0);}else return;const inp=gNI();const t=inp.find(el=>el.dataset.row===String(r)&&el.dataset.col===String(c));if(t)t.focus();};
-  const mNI=d=>{const inp=gII();let{row,col}=mIF;const nr=ranked.length;if(d==="up")row=Math.max(row-1,0);else if(d==="down")row=Math.min(row+1,nr-1);else if(d==="left")col=Math.max(col-1,0);else col=Math.min(col+1,1);setMIF({row,col});const t=inp.find(el=>el.dataset.row===String(row)&&el.dataset.col===String(col));if(t){t.focus();t.select();}};
-  const mNN=d=>{const inp=gNI();let{row,col}=mNF;const nr=ranked.length;const nc=matieres.length;if(d==="up")row=Math.max(row-1,0);else if(d==="down")row=Math.min(row+1,nr-1);else if(d==="left"){col=col-1;if(col<0){col=nc-1;row=Math.max(row-1,0);}}else{col=col+1;if(col>=nc){col=0;row=Math.min(row+1,nr-1);}}setMNF({row,col});const t=inp.find(el=>el.dataset.row===String(row)&&el.dataset.col===String(col));if(t){t.focus();t.select();}};
   return(<div style={{background:"#fff",borderRadius:8,padding:"16px 14px",boxShadow:"0 2px 12px rgba(0,0,0,.1)"}}>
     <OHdr header={header} titre={`SAISIE DES NOTES DU ${tri.toUpperCase()} TRIMESTRE`}/>
     {isAdmin&&imp}
     {isAdmin&&<div style={{marginBottom:8,display:"flex",gap:8,flexWrap:"wrap"}}>
       <button onClick={onMat} style={{background:"#3a5a8a",color:"#fff",border:"none",borderRadius:5,padding:"5px 12px",cursor:"pointer",fontWeight:700,fontSize:11}}>📚 Matières ({matieres.length})</button>
     </div>}
-    {isAdmin&&<div className="mn">
-      <div style={{background:"#e8f4ff",borderRadius:8,padding:"6px 10px",fontSize:11}}>
-        <div style={{fontWeight:700,marginBottom:4,color:"#1a3a2a"}}>Nom/Prénom</div>
-        <div style={{display:"flex",gap:4}}>{[["⬆","up"],["⬇","down"],["⬅","left"],["➡","right"]].map(([l,d])=><button key={d} onClick={()=>mNI(d)} style={{padding:"6px 10px",background:"#2d6a4f",color:"#fff",border:"none",borderRadius:5,fontSize:13,cursor:"pointer",fontWeight:700}}>{l}</button>)}</div>
-      </div>
-      <div style={{background:"#e4ede4",borderRadius:8,padding:"6px 10px",fontSize:11}}>
-        <div style={{fontWeight:700,marginBottom:4,color:"#1a3a2a"}}>Notes</div>
-        <div style={{display:"flex",gap:4}}>{[["⬆","up"],["⬇","down"],["⬅","left"],["➡","right"]].map(([l,d])=><button key={d} onClick={()=>mNN(d)} style={{padding:"6px 10px",background:"#1a6a30",color:"#fff",border:"none",borderRadius:5,fontSize:13,cursor:"pointer",fontWeight:700}}>{l}</button>)}</div>
-      </div>
-    </div>}
+    {isAdmin&&(()=>{const k=ranked.reduce((a,e)=>a+matieres.filter(m=>Number(e.notes[tri]?.[m])>BAREME).length,0);return k?<div role="alert" style={{background:"#fde8e8",color:"#b3261e",border:"1px solid #b3261e",borderRadius:6,padding:"6px 10px",fontSize:12,fontWeight:700}}>{k} note(s) dépassent 10. Elles sont en rouge : corrigez-les.</div>:null;})()}
     <div style={{overflowX:"auto",marginTop:6}}>
-      <table ref={tRef} style={{borderCollapse:"collapse",width:"100%",fontSize:10}}>
+      <table style={{borderCollapse:"collapse",width:"100%",fontSize:10}}>
         <thead>
           <tr>
             <th style={thS} rowSpan={2}>N°</th><th style={thS} rowSpan={2}>Rang</th>
@@ -762,7 +976,7 @@ function SaisieTab({imp,header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote
             <th style={thS} rowSpan={2}>Obs.</th>
             {isAdmin&&<th style={{...thS,background:"#fdd",fontSize:9}} rowSpan={2}>✕</th>}
           </tr>
-          <tr>{matieres.map(m=><th key={m} style={{...thS,background:"#e4ede4",writingMode:"vertical-rl",transform:"rotate(180deg)",padding:"8px 3px",fontSize:9,minWidth:24}}>{m}</th>)}</tr>
+          <tr>{matieres.map(m=><th key={m} title={m} data-plein={m} style={{...thS,background:"#e4ede4",minWidth:30}}>{abr(m)}</th>)}</tr>
         </thead>
         <tbody>
           {ranked.map((e,idx)=>{
@@ -770,10 +984,10 @@ function SaisieTab({imp,header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote
             return(<tr key={e.id} style={{background:bg}}>
               <td style={{...tdS,textAlign:"center",color:"#777"}}>{idx+1}</td>
               <td style={{...tdS,textAlign:"center",fontWeight:700}}>{rl}</td>
-              <td style={tdS}>{isAdmin?<input value={e.prenom} onChange={ev=>uEl(e.id,"prenom",ev.target.value)} onKeyDown={ev=>hIK(ev,idx,0)} onFocus={()=>setMIF({row:idx,col:0})} className="ii" data-row={idx} data-col="0" style={{fontWeight:fw,minWidth:75}} placeholder="Prénom"/>:<span style={{fontWeight:fw}}>{cap(e.prenom)}</span>}</td>
-              <td style={tdS}>{isAdmin?<input value={e.nom} onChange={ev=>uEl(e.id,"nom",ev.target.value)} onKeyDown={ev=>hIK(ev,idx,1)} onFocus={()=>setMIF({row:idx,col:1})} className="ii" data-row={idx} data-col="1" style={{fontWeight:fw,minWidth:65}} placeholder="NOM"/>:<span style={{fontWeight:fw}}>{e.nom.toUpperCase()}</span>}</td>
+              <td style={tdS}>{isAdmin?<input value={e.prenom} onChange={ev=>uEl(e.id,"prenom",ev.target.value)} className="ii" data-row={idx} data-col="0" style={{fontWeight:fw,minWidth:75}} placeholder="Prénom"/>:<span style={{fontWeight:fw}}>{cap(e.prenom)}</span>}</td>
+              <td style={tdS}>{isAdmin?<input value={e.nom} onChange={ev=>uEl(e.id,"nom",ev.target.value)} className="ii" data-row={idx} data-col="1" style={{fontWeight:fw,minWidth:65}} placeholder="NOM"/>:<span style={{fontWeight:fw}}>{e.nom.toUpperCase()}</span>}</td>
               <td style={{...tdS,textAlign:"center"}}>{isAdmin?<select value={e.sexe} onChange={ev=>uEl(e.id,"sexe",ev.target.value)} style={{border:"none",background:"transparent",fontSize:10,cursor:"pointer",width:28}}><option>M</option><option>F</option></select>:e.sexe}</td>
-              {matieres.map((m,mi)=><td key={m} style={{...tdS,padding:"1px"}}>{isAdmin?<input type="number" min={0} max={20} step={0.25} value={n[m]??""} onChange={ev=>uNote(e.id,tri,m,ev.target.value)} onKeyDown={ev=>hNK(ev,idx,mi)} onFocus={()=>setMNF({row:idx,col:mi})} className="ni" data-row={idx} data-col={mi} style={{width:28}}/>:<span style={{display:"block",textAlign:"center"}}>{n[m]??""}</span>}</td>)}
+              {matieres.map((m,mi)=><td key={m} style={{...tdS,padding:"1px"}}>{isAdmin?<input type="text" inputMode="decimal" autoComplete="off" value={n[m]??""} onChange={ev=>{const v=ev.target.value.replace(",",".").trim();if(/^\d{0,2}(\.\d{0,2})?$/.test(v))uNote(e.id,tri,m,v==="."?"0.":v);}} onBlur={ev=>{const v=ev.target.value;if(v.endsWith("."))uNote(e.id,tri,m,v.slice(0,-1));}} className="ni" data-row={idx} data-col={mi} style={{width:28,color:Number(n[m])>BAREME?"#c00":undefined,fontWeight:Number(n[m])>BAREME?900:undefined}}/>:<span style={{display:"block",textAlign:"center"}}>{n[m]??""}</span>}</td>)}
               <td style={{...tdS,textAlign:"center",fontWeight:700}}>{e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td>
               {TR.map(t=><td key={t} style={{...tdS,textAlign:"center",background:t===tri?"#eaf5ea":undefined}}>{e.c[t]?.moy!==null?fmt(e.c[t].moy):""}</td>)}
               <td style={{...tdS,textAlign:"center",fontWeight:700}}>{e.c.totalMoy!==null?fmt(e.c.totalMoy):""}</td>
@@ -846,7 +1060,7 @@ function MoyMatTab({header,sigs,eleves,matieres,isAdmin,uEl}){
   return(<div style={{background:"#fff",borderRadius:8,padding:"16px 14px"}}>
     <OHdr header={header} titre="MOYENNES PAR MATIÈRE"/>
     <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%",fontSize:11,marginTop:8}}>
-      <thead><tr>{["N°","MATRICULE","PRÉNOMS","NOM","SEXE"].map(h=><th key={h} rowSpan={2} style={td}>{h}</th>)}<th colSpan={matieres.length||1} style={td}>MATIÈRES</th></tr><tr>{matieres.map(m=><th key={m} style={td}>{m}</th>)}</tr></thead>
+      <thead><tr>{["N°","MATRICULE","PRÉNOMS","NOM","SEXE"].map(h=><th key={h} rowSpan={2} style={{...td,padding:"1px 4px"}}>{h}</th>)}<th colSpan={matieres.length||1} style={{...td,padding:"1px 4px"}}>MATIÈRES</th></tr><tr>{matieres.map(m=><th key={m} title={m} data-plein={m} style={{...td,padding:"1px 4px"}}>{abr(m)}</th>)}</tr></thead>
       <tbody>{lignes.map((e,i)=><tr key={e?e.id:"vide"}><td style={td}>{i+1}</td>
         <td style={td}>{e&&(isAdmin?<input className="ii" data-nom="Matricule" style={{minWidth:70}} value={e.matricule||""} onChange={x=>uEl(e.id,"matricule",x.target.value)}/>:e.matricule)}</td>
         <td style={td}>{e?.prenom}</td><td style={td}>{e?.nom}</td><td style={td}>{e&&(e.sexe==="M"?"G":"F")}</td>
@@ -856,13 +1070,11 @@ function MoyMatTab({header,sigs,eleves,matieres,isAdmin,uEl}){
   </div>);
 }
 function App(){
-  const enAttente=useRef(false);
   const[session,setSession]=useState(()=>{try{const s=sessionStorage.getItem("gn_sess");return s?JSON.parse(s):null;}catch{return null;}});
-  const[creds,setCreds]=useState(CDC);
-  const[appState,setAppState]=useState(()=>{const s=lLoc();if(s?.classesData){const cd={...s.classesData};Object.keys(cd).forEach(cl=>{if(!cd[cl].matieres)cd[cl].matieres=getMD(cl);});return{...s,classesData:cd};}return bDef();});
+  const[creds,setCreds]=useState(()=>lLoc()?.credentials||CDC);
+  const[appState,setAppState]=useState(()=>{const s=lLoc();if(s?.classesData){const{credentials,...x}=pourEcran(s);return x;}const{credentials,...d}=bDef();return d;});
   const[loading,setLoading]=useState(true);
-  const[sync,setSync]=useState("local");
-  const saveTimer=useRef(null);
+  const[sync,setSync]=useState({etat:"saving"});
   const[navH,setNavH]=useState([]);
   const[aCl,setAClR]=useState(()=>{const s=lLoc();return s?.availableClasses?.[0]||bDef().availableClasses[0];});
   const[aTri,setATriR]=useState("1er");
@@ -876,6 +1088,7 @@ function App(){
   const[showCM,setShowCM]=useState(false);
   const[showMat,setShowMat]=useState(false);
   useEffect(()=>startNoms(),[]);
+  useEffect(()=>startGrille(),[]);
   const[newVer,setNewVer]=useState(null);
   const[verLater,setVerLater]=useState(null);
   const[updBusy,setUpdBusy]=useState(false);
@@ -893,37 +1106,100 @@ function App(){
   // Session persistante
   useEffect(()=>{if(session)sessionStorage.setItem("gn_sess",JSON.stringify(session));else sessionStorage.removeItem("gn_sess");},[session]);
 
-  // Chargement Supabase au démarrage
-  useEffect(()=>{
-    (async()=>{
-      setLoading(true);
-      try{
-        const on=await dbLoad();
-        if(on?.classesData){
-          const cd={...on.classesData};Object.keys(cd).forEach(cl=>{if(!cd[cl].matieres)cd[cl].matieres=getMD(cl);});
-          const st={...on,classesData:cd};
-          setAppState(st);if(on.credentials)setCreds(on.credentials);
-          setAClR(on.availableClasses?.[0]||"");sLoc(st);setSync("online");
-        }else{
-          const loc=lLoc();if(loc?.classesData){const cd={...loc.classesData};Object.keys(cd).forEach(cl=>{if(!cd[cl].matieres)cd[cl].matieres=getMD(cl);});setAppState({...loc,classesData:cd});if(loc.credentials)setCreds(loc.credentials);setAClR(loc.availableClasses?.[0]||"");}
-        }
-      }catch(e){const loc=lLoc();if(loc?.classesData){setAppState(loc);if(loc.credentials)setCreds(loc.credentials);setAClR(loc.availableClasses?.[0]||"");}}
-      setLoading(false);
-    })();
-  },[]);
+  // ═══ Synchronisation ═══
+  const courant=useRef(null);courant.current={appState,creds};
+  const mem=useRef(null);
+  if(!mem.current){
+    const s=lireJ("gn_sync",null),a=lireJ("gn_base",null),ancien=!(s&&s.p===PROTO);
+    mem.current={v:ancien?null:a?.v||null,base:ancien?null:a?.d||null,rev:ancien?0:a?.rev||0,attente:!ancien&&!!s.attente,annee:s?.annee,
+      ancien:ancien&&!!lLoc()?.classesData,enCours:null,echec:false};
+    if(!s)ecrireJ("gn_sync",ancien&&lLoc()?.classesData?{ancien:true}:{p:PROTO,attente:false});
+  }
+  const[revoir,setRevoir]=useState(()=>lireJ("gn_revoir",{conflits:[],copies:[]}));
+  const[showRv,setShowRv]=useState(false);
+  const majRevoir=fn=>setRevoir(r=>{const n=fn(r);while(!ecrireJ("gn_revoir",n)&&n.copies.length>1)n.copies.shift();return n;});
+  const paquet=()=>({...courant.current.appState,credentials:courant.current.creds});
+  const marquer=a=>{const m=mem.current;if(a&&!m.attente)m.annee=anneeSco();m.attente=a;if(!m.ancien)ecrireJ("gn_sync",{p:PROTO,attente:a,annee:m.annee});};
+  const appliquer=d=>{
+    const ecran=pourEcran(d,courant.current.appState),{credentials,...etat}=ecran,c=credentials||courant.current.creds;
+    courant.current={appState:etat,creds:c};setAppState(etat);setCreds(c);
+    setAClR(a=>etat.availableClasses.includes(a)?a:etat.availableClasses[0]||"");sLoc({...etat,credentials:c});
+  };
+  const ancrer=(d,v,rev)=>{const m=mem.current;m.base=d;m.v=v;m.rev=rev;ecrireJ("gn_base",{v,d,rev});};
+  const echouer=msg=>{mem.current.echec=true;setSync({etat:"error",msg});};
+  // réunit ce qui vient de la base avec ce qui est sur l'appareil
+  const recevoir=ligne=>{
+    const m=mem.current,ici=paquet(),distant=net(ligne.data);
+    if((distant&&ligne.data._proto||0)>PROTO)throw new Error("Une version plus récente existe : mettez à jour l'application");
+    const jamais=!m.base&&!m.ancien; // appareil neuf : ses saisies sont des ajouts
+    const perime=m.attente&&m.annee&&m.annee!==anneeSco();
+    if(egal(net(ici),distant)){}
+    else if(m.ancien||perime){ // ancienne version ou autre année scolaire : on ne mélange pas, on met de côté
+      majRevoir(r=>({...r,copies:[...r.copies,{id:uid(),date:toDay(),motif:perime?"saisies de "+m.annee:"ancienne version de l'application",d:net(ici)}].slice(-5)}));
+      appliquer(distant);
+    }else if(m.attente){
+      const{d,conflits}=fusionner(jamais?null:m.base,ici,ligne.data);
+      if(conflits.length)majRevoir(r=>({...r,conflits:[...r.conflits,...conflits.map(c=>({...c,id:uid(),date:toDay(),titre:libelle(d,c.chemin)}))].slice(-200)}));
+      appliquer(d);
+    }else appliquer(distant);
+    m.ancien=false;
+    ancrer(distant,ligne.updated_at,Number(ligne.data._rev)||0);
+    marquer(!egal(net(paquet()),distant));
+  };
+  const faireSync=async()=>{
+    const m=mem.current;
+    try{
+      if(!navigator.onLine)throw new Error("Pas de connexion Internet");
+      setSync({etat:"saving"});
+      let fait=false;
+      for(let essai=0;essai<5&&!fait;essai++){
+        const v=await dbVersion();
+        if(v&&v!==m.v){const l=await dbLire();if(!l?.data?.classesData)throw new Error("Données en ligne illisibles : rien n'a été modifié");recevoir(l);}
+        if(!v){m.ancien=false;m.base=null;m.v=null;m.rev=0;marquer(true);}
+        if(!m.attente){fait=true;break;}
+        const d=net(paquet()),envoi={...d,_proto:PROTO,_rev:(m.rev||0)+1,_annee:anneeSco()};
+        const nv=await dbEcrire(envoi,m.v);
+        if(nv){ancrer(d,nv,envoi._rev);marquer(!egal(net(paquet()),d));fait=true;}
+      }
+      if(!fait)throw new Error("Un autre appareil écrit en ce moment, nouvel essai bientôt");
+      m.echec=false;
+      setSync(m.attente?{etat:"saving"}:{etat:"online",heure:new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})});
+      return true;
+    }catch(e){console.error("SYNC:",e.message);echouer(e.message);return false;}
+  };
+  const synchroniser=()=>{const m=mem.current;
+    if(!m.enCours)m.enCours=faireSync().then(ok=>{m.enCours=null;if(ok&&m.attente)setTimeout(synchroniser,500);return ok;});
+    return m.enCours;};
 
-  // Auto-save local + Supabase
+  // Au démarrage : lire la base et réunir sans écraser
+  useEffect(()=>{(async()=>{
+    const p=synchroniser(),m=mem.current;
+    // avec des données sur l'appareil, on n'attend pas plus de 4 s un réseau lent (la synchro continue)
+    await(lLoc()?.classesData&&!m.ancien?Promise.race([p,new Promise(r=>setTimeout(r,4000))]):p);
+    setLoading(false);})();},[]);
+
+  // Chaque modification : copie locale immédiate, puis envoi
   useEffect(()=>{
     if(loading)return;
-    if(saveTimer.current)clearTimeout(saveTimer.current);
-    enAttente.current=true;
-    saveTimer.current=setTimeout(async()=>{
-      const d={...appState,credentials:creds};sLoc(d);
-      setSync("saving");const ok=await dbSave(d);
-      setSync(ok?"online":"local");if(ok)enAttente.current=false;
-    },1500);
-    return()=>{if(saveTimer.current)clearTimeout(saveTimer.current);};
+    const d={...appState,credentials:creds},m=mem.current;
+    sLoc(d);
+    if(m.base&&egal(net(d),m.base)){if(m.attente&&!m.enCours){marquer(false);setSync({etat:"online"});}return;}
+    marquer(true);
+    if(navigator.onLine)setSync({etat:"saving"});else echouer("Pas de connexion Internet");
+    const t=setTimeout(synchroniser,1500);
+    return()=>clearTimeout(t);
   },[appState,creds,loading]);
+
+  // Retour sur l'application, retour du réseau, nouvel essai toutes les 30 s
+  useEffect(()=>{
+    if(loading)return;
+    const relancer=()=>{if(!document.hidden)synchroniser();};
+    const coupure=()=>echouer("Pas de connexion Internet");
+    const iv=setInterval(()=>{if(mem.current.attente||mem.current.echec)relancer();},30000);
+    document.addEventListener("visibilitychange",relancer);window.addEventListener("focus",relancer);
+    window.addEventListener("online",relancer);window.addEventListener("offline",coupure);
+    return()=>{clearInterval(iv);document.removeEventListener("visibilitychange",relancer);window.removeEventListener("focus",relancer);window.removeEventListener("online",relancer);window.removeEventListener("offline",coupure);};
+  },[loading]);
 
   const isA=session?.role==="admin";
   const notify=(msg,color="#2d6a4f")=>{setNotif({msg,color});setTimeout(()=>setNotif(null),3500);};
@@ -940,7 +1216,7 @@ function App(){
   const uSig=useCallback((pos,f,v)=>{const maj=c=>({...c,sigs:{...c.sigs,[pos]:{...c.sigs[pos],[f]:v}}});setAppState(s=>({...s,classesData:pos!=="droite"?partout(s.classesData,maj):{...s.classesData,[aCl]:maj(s.classesData[aCl])}}));setUnsaved(true);},[aCl]);
   const sEl=useCallback((fn)=>{setAppState(s=>{const p=s.classesData[aCl]?.eleves||[];const n=typeof fn==="function"?fn(p):fn;return{...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],eleves:n}}};});setUnsaved(true);},[aCl]);
   const uEl=useCallback((id,f,v)=>sEl(p=>p.map(e=>e.id===id?{...e,[f]:v}:e)),[sEl]);
-  const uNote=useCallback((id,t,m,v)=>(v!==""&&!(Number(v)>=0&&Number(v)<=20))?notify("Note refusée : elle doit être comprise entre 0 et 20.","#c00"):sEl(p=>p.map(e=>e.id!==id?e:{...e,notes:{...e.notes,[t]:{...e.notes[t],[m]:v}}})),[sEl]);
+  const uNote=useCallback((id,t,m,v)=>(v!==""&&!(Number(v)>=0&&Number(v)<=BAREME))?notify("Note refusée : le barème est sur 10 (de 0 à 10).","#c00"):sEl(p=>p.map(e=>e.id!==id?e:{...e,notes:{...e.notes,[t]:{...e.notes[t],[m]:v}}})),[sEl]);
   const addEl=useCallback(()=>{const viser=()=>setTimeout(()=>{const l=document.querySelectorAll('input.ii[data-col="0"]');l[l.length-1]?.focus();},80);
     const d=eleves[eleves.length-1];if(d&&!(d.prenom||"").trim()&&!(d.nom||"").trim()){notify("Une ligne vide est prête : saisissez le prénom et le nom.");viser();return;}
     const id=Math.max(nextId||1,...eleves.map(e=>e.id+1));setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],eleves:[...s.classesData[aCl].eleves,mEl(id)],nextId:id+1}}}));setUnsaved(true);viser();},[nextId,eleves,aCl]);
@@ -952,7 +1228,7 @@ function App(){
     if(n!==x.nom){const p=lPriv();Object.keys(p).forEach(k=>{if(k.startsWith(x.nom+"#"))p[n+k.slice(x.nom.length)]=p[k];});sPriv(p);}
     setAppState(s=>({...s,availableClasses:s.availableClasses.includes(n)?s.availableClasses:[...s.availableClasses,n],classesData:{...s.classesData,[n]:{...x.data,header:{...x.data.header,classe:n}}},corbeille:s.corbeille.filter(c=>c.id!==id)}));setAClR(n);notify(`Classe "${n}" restaurée.`);};
   const delCl=(nom)=>{if(appState.availableClasses.length<=1){notify("Impossible de supprimer la dernière classe.","#c00");return;}const rem=appState.availableClasses.filter(c=>c!==nom);setAppState(s=>{const cd2={...s.classesData};delete cd2[nom];return{...s,corbeille:jeter(s,nom,"supprimée"),availableClasses:rem,classesData:cd2};});if(aCl===nom)setAClR(rem[0]);notify(`Classe "${nom}" supprimée.`,"#c05a00");};
-  const mSave=async()=>{const d={...appState,credentials:creds};sLoc(d);setSync("saving");const ok=await dbSave(d);setSync(ok?"online":"local");setUnsaved(false);notify(ok?"✅ Sauvegardé en ligne !":"⚠️ Sauvegardé en local",ok?"#2d6a4f":"#c05a00");};
+  const mSave=async()=>{const ok=await synchroniser();if(ok)setUnsaved(false);notify(ok?"✅ Données synchronisées":"❌ Échec de synchronisation : les données restent sur cet appareil",ok?"#1e7a3c":"#b3261e");};
 
   const doUpdate=async()=>{setUpdBusy(true);if(session?.role==="admin"&&unsaved){try{await mSave();}catch(e){}}await applyUpdate();};
   const updBar=newVer&&verLater!==newVer?<UpdBar newV={newVer} onUpd={doUpdate} onLater={()=>setVerLater(newVer)} busy={updBusy}/>:null;
@@ -963,11 +1239,10 @@ function App(){
   const rI=useMemo(()=>rankEl(eI,matieres,aTri,"trim"),[eI,matieres,aTri]);
   const rAI=useMemo(()=>rankEl(eI,matieres,aTri,"ann"),[eI,matieres]);
   const stI=useMemo(()=>cStat(eI,matieres,aTri,"trim"),[eI,matieres,aTri]);
-  const remplie=e=>!!(e&&((e.prenom||"").trim()||(e.nom||"").trim()||(e.matricule||"").trim()||Object.values(e.notes||{}).some(n=>Object.values(n||{}).some(v=>v!==""))));
   useEffect(()=>{if(isA&&unsaved&&(!eleves.length||remplie(eleves[eleves.length-1])))sEl(p=>p.length&&!remplie(p[p.length-1])?p:[...p,mEl(Math.max(0,...p.map(e=>e.id))+1)]);},[eleves,unsaved,isA]);
   // Retire les lignes vides : il ne reste que les élèves saisis et une seule ligne de saisie à la fin
   useEffect(()=>{if(loading||!isA)return;setAppState(s=>{let change=false;const cd={};Object.entries(s.classesData).forEach(([k,c])=>{const f=c.eleves.filter(remplie),last=c.eleves[c.eleves.length-1];const vus=new Set();let max=Math.max(0,...c.eleves.map(e=>e.id));const dbl=new Set(c.eleves.map(e=>e.id)).size<c.eleves.length;if(!dbl&&c.eleves.length===f.length+1&&!remplie(last)){cd[k]=c;return;}
-    if(dbl)f.forEach((e,i)=>{if(vus.has(e.id))f[i]={...e,id:++max};vus.add(f[i].id);});change=true;const id=max+1;cd[k]={...c,eleves:[...f,mEl(id)],nextId:id+1};});return change?{...s,classesData:cd}:s;});},[loading,isA,aCl,aTab]);
+    if(dbl)f.forEach((e,i)=>{if(vus.has(e.id))f[i]={...e,id:uid()};vus.add(f[i].id);});change=true;const id=max+1;cd[k]={...c,eleves:[...f,mEl(id)],nextId:id+1};});return change?{...s,classesData:cd}:s;});},[loading,isA,aCl,aTab]);
   useEffect(()=>{if(loading||!isA)return;setAppState(s=>{const all=Object.values(s.classesData);let change=false;
     const cd=partout(s.classesData,c=>{const h={...c.header},g={...c.sigs};
       COMMUN.forEach(k=>{const v=all.map(x=>x.header?.[k]).find(x=>x);if(!h[k]&&v){h[k]=v;change=true;}});
@@ -977,20 +1252,14 @@ function App(){
   useEffect(()=>{if(loading||!isA)return;const p=lPriv(),cles=Object.keys(p);if(!cles.length)return;
     const pris=[];const cd=partout(appState.classesData,c=>({...c,eleves:c.eleves.map(e=>{const k=c.header.classe+"#"+e.id,v=p[k];if(!v)return e;pris.push(k);const n={...e};Object.entries(v).forEach(([f,x])=>{if(!n[f]&&x)n[f]=x;});return n;})}));
     if(!pris.length)return;const nouveau={...appState,classesData:cd};sLoc({...nouveau,credentials:creds});setAppState(nouveau);pris.forEach(k=>delete p[k]);sPriv(p);},[loading,isA]);
-  useEffect(()=>{if(loading)return;const relire=async()=>{if(document.hidden||enAttente.current)return;const on=await dbLoad();if(!on?.classesData||enAttente.current)return;
-      const{credentials,...etat}=on;setAppState(s=>JSON.stringify(s)===JSON.stringify(etat)?s:etat);if(credentials)setCreds(c=>JSON.stringify(c)===JSON.stringify(credentials)?c:credentials);
-      setAClR(a=>etat.availableClasses.includes(a)?a:etat.availableClasses[0]);};
-    document.addEventListener("visibilitychange",relire);window.addEventListener("focus",relire);
-    return()=>{document.removeEventListener("visibilitychange",relire);window.removeEventListener("focus",relire);};},[loading]);
-  const addMany=lignes=>{setAppState(s=>{const c=s.classesData[aCl];let id=Math.max(0,...c.eleves.map(e=>e.id));
+  const addMany=lignes=>{setAppState(s=>{const c=s.classesData[aCl];
       const base=c.eleves.filter(remplie).map(e=>{const l=lignes.find(x=>x.id===e.id);return l?{...e,matricule:l.mat}:e;});
-      const nv=lignes.filter(x=>!x.id).map(x=>({...mEl(++id),prenom:x.prenom,nom:x.nom,sexe:x.sexe||"M",matricule:x.mat}));
-      return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...base,...nv,mEl(id+1)],nextId:id+2}}};});setUnsaved(true);notify(`${lignes.length} ligne(s) importée(s) dans ${aCl}.`);};
+      const nv=lignes.filter(x=>!x.id).map(x=>({...mEl(),prenom:x.prenom,nom:x.nom,sexe:x.sexe||"M",matricule:x.mat}));
+      return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...base,...nv,mEl()]}}};});setUnsaved(true);notify(`${lignes.length} ligne(s) importée(s) dans ${aCl}.`);};
   const impL=<ImportListe key={aCl} eleves={eleves} addMany={addMany}/>;
   const stAI=useMemo(()=>cStat(eI,matieres,aTri,"ann"),[eI,matieres]);
 
-  const syncC={local:"#4a7a2a",saving:"#c07a00",online:"#2d6a4f",error:"#9a2a1a"}[sync]||"#4a7a2a";
-  const syncL={local:"💾 Local",saving:"⏳...",online:"☁️ En ligne",error:"⚠️ Local"}[sync]||"💾";
+  const[syncC,syncL]={saving:["#b36b00","⏳ En cours…"],online:["#1e7a3c","✅ Synchronisé"+(sync.heure?" "+sync.heure:"")],error:["#b3261e","❌ Échec de synchro"]}[sync.etat];
 
   if(loading)return(<div style={{minHeight:"100vh",background:"linear-gradient(135deg,#1a3a2a,#2d6a4f)",display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:16}}><div style={{fontSize:40}}>📚</div><div style={{color:"#fff",fontWeight:700,fontSize:16}}>Chargement...</div><div style={{color:"rgba(255,255,255,.7)",fontSize:12}}>Connexion à la base de données</div></div>);
   if(!session)return(<>{updBar}<Login credentials={creds} setCredentials={setCreds} onLogin={(u,r)=>setSession({username:u,role:r})}/></>);
@@ -1017,7 +1286,7 @@ function App(){
       <select value={aTri} onChange={e=>setATri(e.target.value)} style={{background:"rgba(255,255,255,.15)",color:"#f5e6c8",border:"1px solid rgba(255,255,255,.25)",borderRadius:5,padding:"5px 7px",fontSize:11,fontWeight:700,cursor:"pointer",maxWidth:80}}>
         {TR.map(t=><option key={t} value={t} style={{background:"#1a3a2a"}}>{t} Tri.</option>)}
       </select>
-      <div style={{display:"flex",gap:3}}>
+      <div style={{display:"flex",flexWrap:"wrap",gap:3}}>
         {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"},{id:"liste",l:"🪪 Liste"},{id:"ages",l:"🎂 Âges"}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
       </div>
       <div style={{display:"flex",gap:3,flexWrap:"wrap",marginLeft:"auto"}}>
@@ -1101,8 +1370,15 @@ function App(){
       ◀ Retour {navH.length>0&&<span style={{fontSize:10,opacity:.7}}>({navH.length})</span>}
     </button>
 
+    {(revoir.conflits.length+revoir.copies.length)>0&&<button className="rv" onClick={()=>setShowRv(true)}>⚠️ {revoir.conflits.length+revoir.copies.length} à vérifier</button>}
+    {showRv&&<RevoirDlg revoir={revoir} isAdmin={isA} onClose={()=>setShowRv(false)}
+      onUtiliser={c=>{setAppState(s=>poser(s,c.chemin,c.ici));majRevoir(r=>({...r,conflits:r.conflits.filter(x=>x.id!==c.id)}));}}
+      onIgnorer={id=>majRevoir(r=>({conflits:r.conflits.filter(x=>x.id!==id),copies:r.copies.filter(x=>x.id!==id)}))}
+      onReunir={k=>{const{d,conflits}=fusionner(null,k.d,paquet());appliquer(d);
+        majRevoir(r=>({conflits:[...r.conflits,...conflits.map(c=>({...c,id:uid(),date:toDay(),titre:libelle(d,c.chemin)}))],copies:r.copies.filter(x=>x.id!==k.id)}));}}/>}
+
     {/* SYNC */}
-    <button className="sp" data-nom="Synchronisation des données" style={{background:syncC,color:"#fff"}} onClick={mSave}>{syncL}</button>
+    <button className="sp" role="status" aria-live="polite" data-nom={sync.etat==="error"?"Échec : "+sync.msg+". Toucher pour réessayer":"État de la synchronisation"} style={{background:syncC,color:"#fff"}} onClick={mSave}>{syncL}</button>
   </div>);
 }
 

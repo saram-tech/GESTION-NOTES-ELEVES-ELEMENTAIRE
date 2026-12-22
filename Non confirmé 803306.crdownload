@@ -1,0 +1,44 @@
+// Notes Guinée : fonctionnement hors connexion. Les données Supabase ne passent jamais par ce cache.
+const CACHE="gn-notes-1";
+const APP=["./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
+const LIBS=[
+"https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js",
+"https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js",
+"https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js",
+"https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js",
+"https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js",
+"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"];
+
+// fichier par fichier : avec une connexion faible, ce qui est déjà pris reste pris
+async function remplir(){
+  const c=await caches.open(CACHE);
+  for(const u of [...APP,...LIBS]){
+    if(await c.match(u))continue;
+    const r=await fetch(u,{cache:"reload"});
+    if(!r.ok)throw new Error(u);
+    await c.put(u,r);
+  }
+}
+self.addEventListener("install",e=>{e.waitUntil(remplir().then(()=>self.skipWaiting()));});
+self.addEventListener("activate",e=>{e.waitUntil(self.clients.claim());});
+self.addEventListener("fetch",e=>{
+  const req=e.request,url=new URL(req.url);
+  if(req.method!=="GET")return;
+  if(LIBS.includes(url.href)){e.respondWith(caches.match(url.href,{cacheName:CACHE}).then(r=>r||fetch(req)));return;}
+  const racine=new URL("./",self.location).pathname;
+  if(url.origin!==self.location.origin||!url.pathname.startsWith(racine)||url.searchParams.has("_v"))return;
+  const nom=url.pathname.slice(racine.length);
+  if(nom===""||nom==="index.html"){ // page : réseau d'abord, copie locale si absent ou trop lent
+    const reseau=fetch(url.href,{cache:"no-cache"}).then(async r=>{
+      if(!r.ok)throw new Error(r.status);
+      const t=await r.clone().text();
+      if(t.includes("APP_VERSION"))await (await caches.open(CACHE)).put("./index.html",r.clone()); // jamais une page de portail Wi-Fi
+      return r;
+    });
+    const copie=()=>caches.match("./index.html",{cacheName:CACHE});
+    e.respondWith(Promise.race([reseau,new Promise((_,non)=>setTimeout(non,4000))]).catch(async()=>(await copie())||reseau));
+    e.waitUntil(reseau.catch(()=>{}));
+    return;
+  }
+  e.respondWith(caches.match(req,{cacheName:CACHE}).then(r=>r||fetch(req)));
+});
