@@ -31,8 +31,6 @@ input:focus,select:focus{outline:2px solid #2d6a4f;}
 .nav{background:#1a3a2a;color:#f5e6c8;position:sticky;top:0;z-index:200;box-shadow:0 2px 8px rgba(0,0,0,.35);}
 .nvi{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:3px 10px;}
 .ct{max-width:1400px;margin:0 auto;padding:12px;padding-bottom:90px;}
-.rb{position:fixed;bottom:18px;left:18px;z-index:500;background:#1a3a2a;color:#f5e6c8;border:none;border-radius:50px;padding:9px 16px;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.35);}
-.rb:disabled{opacity:.3;cursor:default;}
 .sp{position:fixed;bottom:18px;right:18px;z-index:500;border:none;border-radius:50px;padding:8px 14px;font-weight:700;font-size:11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);}
 tbody input,tbody select{scroll-margin:90px 30px 110px;}
 .rv{position:fixed;bottom:58px;right:18px;z-index:500;background:#f5c842;color:#1a1208;border:none;border-radius:50px;padding:7px 12px;font-weight:800;font-size:11px;cursor:pointer;}
@@ -45,12 +43,25 @@ body.grille-on .inst{display:none;}
 .pave-b{display:flex;gap:6px;max-width:480px;margin:0 auto;}
 .pave button{flex:1;height:40px;border:none;border-radius:6px;background:#f5e6c8;color:#1a3a2a;font-size:16px;font-weight:700;touch-action:manipulation;}
 .pave button:last-child{background:#f5c842;}
-body.grille-on .rb{display:none;}
 body.grille-on .sp{top:2px;right:2px;bottom:auto;padding:2px 7px;font-size:9px;}
 body.grille-on .ct{padding-bottom:260px;}
 body.grille-on .nav{position:static;}
 @media(max-width:700px){.tb{padding:4px 8px;font-size:10px;}.ab{padding:4px 7px;font-size:10px;}.mo{padding:16px 14px;}}
-@media print{.rb,.nav,.pave,.sp,.np{display:none!important;}}
+@media print{.nav,.pave,.sp,.np{display:none!important;}}
+/* Présentation */
+body{background:#eef1ee;color:#1c241f;-webkit-font-smoothing:antialiased;}
+.nvi{gap:8px;padding:8px 12px;}
+.tb,.ab{min-height:32px;border-radius:7px;}
+.tb.off:hover{background:rgba(255,255,255,.24);}
+.ab:hover{filter:brightness(1.12);}
+.ab:disabled{opacity:.45;cursor:default;}
+button:focus-visible,label.ab:focus-within{outline:3px solid #f5c842;outline-offset:2px;}
+.mo{border-top:5px solid #1a3a2a;}
+.ct{padding-top:16px;}
+.ct>div{border-radius:10px;box-shadow:0 1px 3px rgba(20,50,35,.14);}
+.ct tbody tr:hover td{background:#fff8dc;}
+@media(max-width:700px){.tb,.ab{min-height:34px;}.ct{padding:10px 6px 90px;}input:not(.ii):not(.ni),select:not(.ii):not(.ni),textarea{font-size:16px!important;}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;}}
 </style>
 </head>
 <body>
@@ -59,8 +70,8 @@ body.grille-on .nav{position:static;}
 const{useState,useMemo,useCallback,useEffect,useRef}=React;
 
 // ═══ SUPABASE ═══
-const SURL="https://fxscenpaijvigxwzqgzg.supabase.co";
-const SKEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4c2NlbnBhaWp2aWd4d3pxZ3pnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDIyNjUsImV4cCI6MjA5MTQxODI2NX0.jzIPborhvZOfR3syeLfPsjqjhNGU9r3CBoAMFv-rRQk";
+const SURL="https://ptnyzuxfvaarreirnjdq.supabase.co";
+const SKEY="sb_publishable__aihjTwcN_ZVF__oXzarWA_jbBRhPHa";
 const sb=window.supabase.createClient(SURL,SKEY);
 const UID="saram-tech-admin";
 // ═══ SYNCHRONISATION MULTI-APPAREILS ═══
@@ -180,7 +191,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.1.0";
+const APP_VERSION="2.3.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -643,10 +654,6 @@ function AgesTab({header,eleves,isAdmin,uEl}){
     <OHdr header={header} titre="TABLEAU DES ÂGES ET DE SCOLARITÉS"/>
     <style>{".ages table{border-collapse:collapse;width:100%}.ages th,.ages td{border:1px solid #000;padding:2px 4px;font-size:11px}"}</style>
     <div className="ages" dangerouslySetInnerHTML={{__html:tableAges(header,eleves,false)}}/>
-    {isAdmin&&eleves.length>0&&<div style={{marginTop:16}}><b style={{fontSize:12}}>À renseigner par élève</b>
-      <p style={{fontSize:11,margin:"4px 0"}}>La date de naissance est synchronisée en ligne. Redoublements : nombre d'années refaites depuis l'entrée à l'école (0 si aucune).</p>
-      <table style={{borderCollapse:"collapse",fontSize:11,width:"100%"}}><thead><tr><th style={c}>Élève</th><th style={c}>Date de naissance</th><th style={c}>Redoublements</th></tr></thead>
-      <tbody>{eleves.map(e=>{const k=header.classe+"#"+e.id;return<tr key={e.id}><td style={c}>{e.prenom} {e.nom}</td><td style={c}><input type="date" className="ii" aria-label={"Date de naissance "+e.prenom} value={e.naiss||""} onChange={x=>uEl(e.id,"naiss",x.target.value)}/></td><td style={c}><select className="ii" aria-label={"Redoublements "+e.prenom} value={e.red||0} onChange={x=>uEl(e.id,"red",Number(x.target.value))}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></td></tr>;})}</tbody></table></div>}
   </div>);
 }
 // Informations communes à toute l'école : saisies une fois, reprises dans toutes les classes
@@ -759,14 +766,36 @@ function ImportListe({eleves,addMany}){
     </div></div>}
   </div>);
 }
-function ListeTab({imp,header,eleves,isAdmin,uEl}){
+function FormInscription({inscrire}){
+  const vide={prenom:"",nom:"",sexe:"",matricule:"",naiss:"",lieu:"",pere:"",mere:"",tel:"",red:0};
+  const[f,setF]=useState(vide);const[err,setErr]=useState("");
+  const maj=k=>e=>setF(p=>({...p,[k]:e.target.value}));
+  const st={display:"block",width:"100%",boxSizing:"border-box",padding:"6px 8px",border:"1px solid #bbb",borderRadius:5,fontSize:13,marginTop:2};
+  const champ=(k,l,type="text")=><label key={k}>{l}<input style={st} type={type} value={f[k]} onChange={maj(k)}/></label>;
+  const valider=()=>{if(!f.prenom.trim()||!f.nom.trim()||!f.sexe)return setErr("Indiquez au moins le prénom, le nom et le sexe.");
+    if(inscrire({...f,prenom:f.prenom.trim(),nom:f.nom.trim(),matricule:f.matricule.trim(),red:Number(f.red)})){setF(vide);setErr("");}};
+  return(<div style={{border:"1px solid #ccc",borderRadius:8,padding:12,marginBottom:12}}>
+    <b style={{fontSize:13}}>Inscrire un élève</b>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,marginTop:8,fontSize:11}}>
+      {champ("prenom","Prénoms *")}{champ("nom","Nom *")}
+      <label>Sexe *<select style={st} value={f.sexe} onChange={maj("sexe")}><option value="">Choisir</option><option value="M">Garçon</option><option value="F">Fille</option></select></label>
+      {champ("matricule","Matricule")}{champ("naiss","Date de naissance","date")}{champ("lieu","Lieu de naissance")}{champ("pere","Père")}{champ("mere","Mère")}{champ("tel","Téléphone","tel")}
+      <label>Redoublements<select style={st} value={f.red} onChange={maj("red")}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
+    </div>
+    {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:6}}>{err}</div>}
+    <button className="ab" onClick={valider} style={{background:"#2d6a4f",color:"#fff",marginTop:10}}>Inscrire l'élève</button>
+  </div>);
+}
+function ListeTab({imp,header,eleves,isAdmin,uEl,inscrire}){
   if(!isAdmin)return<div style={{background:"#fff",padding:20}}>Liste réservée à l'administrateur.</div>;
   return(<div style={{background:"#fff",borderRadius:8,padding:14,overflowX:"auto"}}>
     <OHdr header={header} titre="LISTE NOMINATIVE"/>
     <p style={{fontSize:11}}>Toutes les informations sont synchronisées en ligne.</p>
+    <p style={{fontSize:13,fontWeight:700}}>Effectif : {eleves.length} (garçons : {eleves.filter(e=>e.sexe!=="F").length}, filles : {eleves.filter(e=>e.sexe==="F").length}). Fiches sans date de naissance : {eleves.filter(e=>!e.naiss).length}.</p>
+    <FormInscription inscrire={inscrire}/>
     {imp}
     {eleves.length>0&&<ImportMat eleves={eleves} uEl={uEl}/>}
-    {eleves.length===0?<p style={{fontSize:12}}>Saisissez les élèves dans l'onglet « Saisie » ou importez une liste.</p>:
+    {eleves.length===0?<p style={{fontSize:12}}>Aucun élève inscrit : remplissez le formulaire ou importez une liste.</p>:
     <table style={{borderCollapse:"collapse",fontSize:11,width:"100%"}}><thead><tr>{["N°","Matricule","Élève","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone","Âge","Redoubl."].map(h=><th key={h} style={{border:"1px solid #000"}}>{h}</th>)}</tr></thead>
     <tbody>{eleves.map((e,i)=>{const k=header.classe+"#"+e.id,td={border:"1px solid #000",padding:2};return<tr key={e.id}><td style={td}>{i+1}</td><td style={td}><input className="ii" data-nom="Matricule" value={e.matricule||""} onChange={x=>uEl(e.id,"matricule",x.target.value)}/></td><td style={td}>{e.prenom} {e.nom}</td><td style={td}>{e.sexe}</td>
       {[["naiss","Date de naissance","date"],["lieu","Lieu de naissance"],["pere","Père"],["mere","Mère"],["tel","Téléphone","tel"]].map(([f,l,t])=><td key={f} style={td}><input className="ii" data-nom={l} aria-label={l} type={t||"text"} style={{minWidth:80}} value={e[f]||""} onChange={x=>uEl(e.id,f,x.target.value)}/></td>)}<td style={td}>{mesures(header,e).age??""}</td><td style={td}><select className="ii" aria-label={"Redoublements "+e.prenom} value={e.red||0} onChange={x=>uEl(e.id,"red",Number(x.target.value))}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></td></tr>;})}</tbody></table>}
@@ -950,10 +979,9 @@ function Login({credentials,setCredentials,onLogin}){
 }
 
 // ═══ ONGLET SAISIE ═══
-function SaisieTab({imp,header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,addEl,rmEl,mSave,unsaved,onMat}){
+function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmEl,onMat}){
   return(<div style={{background:"#fff",borderRadius:8,padding:"16px 14px",boxShadow:"0 2px 12px rgba(0,0,0,.1)"}}>
     <OHdr header={header} titre={`SAISIE DES NOTES DU ${tri.toUpperCase()} TRIMESTRE`}/>
-    {isAdmin&&imp}
     {isAdmin&&<div style={{marginBottom:8,display:"flex",gap:8,flexWrap:"wrap"}}>
       <button onClick={onMat} style={{background:"#3a5a8a",color:"#fff",border:"none",borderRadius:5,padding:"5px 12px",cursor:"pointer",fontWeight:700,fontSize:11}}>📚 Matières ({matieres.length})</button>
     </div>}
@@ -1000,8 +1028,6 @@ function SaisieTab({imp,header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote
       </table>
     </div>
     {isAdmin&&<div style={{marginTop:10,display:"flex",gap:8,flexWrap:"wrap"}}>
-      <button onClick={addEl} style={{background:"#2d6a4f",color:"#fff",border:"none",borderRadius:5,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12}}>➕ Ajouter un élève</button>
-      <button onClick={mSave} style={{background:unsaved?"#f5c842":"#4a7a2a",color:unsaved?"#1a1208":"#fff",border:"none",borderRadius:5,padding:"7px 14px",cursor:"pointer",fontWeight:700,fontSize:12}}>💾 Enregistrer {unsaved?"●":""}</button>
     </div>}
     <TStat stats={cStat(eI,matieres,tri,"trim")}/>
     <SigBlk header={header} sigs={sigs}/>
@@ -1075,7 +1101,6 @@ function App(){
   const[appState,setAppState]=useState(()=>{const s=lLoc();if(s?.classesData){const{credentials,...x}=pourEcran(s);return x;}const{credentials,...d}=bDef();return d;});
   const[loading,setLoading]=useState(true);
   const[sync,setSync]=useState({etat:"saving"});
-  const[navH,setNavH]=useState([]);
   const[aCl,setAClR]=useState(()=>{const s=lLoc();return s?.availableClasses?.[0]||bDef().availableClasses[0];});
   const[aTri,setATriR]=useState("1er");
   const[aTab,setATabR]=useState("saisie");
@@ -1110,22 +1135,22 @@ function App(){
   const courant=useRef(null);courant.current={appState,creds};
   const mem=useRef(null);
   if(!mem.current){
-    const s=lireJ("gn_sync",null),a=lireJ("gn_base",null),ancien=!(s&&s.p===PROTO);
+    const s=lireJ("gn_sync_ptny",null),a=lireJ("gn_base_ptny",null),ancien=!(s&&s.p===PROTO);
     mem.current={v:ancien?null:a?.v||null,base:ancien?null:a?.d||null,rev:ancien?0:a?.rev||0,attente:!ancien&&!!s.attente,annee:s?.annee,
       ancien:ancien&&!!lLoc()?.classesData,enCours:null,echec:false};
-    if(!s)ecrireJ("gn_sync",ancien&&lLoc()?.classesData?{ancien:true}:{p:PROTO,attente:false});
+    if(!s)ecrireJ("gn_sync_ptny",ancien&&lLoc()?.classesData?{ancien:true}:{p:PROTO,attente:false});
   }
   const[revoir,setRevoir]=useState(()=>lireJ("gn_revoir",{conflits:[],copies:[]}));
   const[showRv,setShowRv]=useState(false);
   const majRevoir=fn=>setRevoir(r=>{const n=fn(r);while(!ecrireJ("gn_revoir",n)&&n.copies.length>1)n.copies.shift();return n;});
   const paquet=()=>({...courant.current.appState,credentials:courant.current.creds});
-  const marquer=a=>{const m=mem.current;if(a&&!m.attente)m.annee=anneeSco();m.attente=a;if(!m.ancien)ecrireJ("gn_sync",{p:PROTO,attente:a,annee:m.annee});};
+  const marquer=a=>{const m=mem.current;if(a&&!m.attente)m.annee=anneeSco();m.attente=a;if(!m.ancien)ecrireJ("gn_sync_ptny",{p:PROTO,attente:a,annee:m.annee});};
   const appliquer=d=>{
     const ecran=pourEcran(d,courant.current.appState),{credentials,...etat}=ecran,c=credentials||courant.current.creds;
     courant.current={appState:etat,creds:c};setAppState(etat);setCreds(c);
     setAClR(a=>etat.availableClasses.includes(a)?a:etat.availableClasses[0]||"");sLoc({...etat,credentials:c});
   };
-  const ancrer=(d,v,rev)=>{const m=mem.current;m.base=d;m.v=v;m.rev=rev;ecrireJ("gn_base",{v,d,rev});};
+  const ancrer=(d,v,rev)=>{const m=mem.current;m.base=d;m.v=v;m.rev=rev;ecrireJ("gn_base_ptny",{v,d,rev});};
   const echouer=msg=>{mem.current.echec=true;setSync({etat:"error",msg});};
   // réunit ce qui vient de la base avec ce qui est sur l'appareil
   const recevoir=ligne=>{
@@ -1203,10 +1228,9 @@ function App(){
 
   const isA=session?.role==="admin";
   const notify=(msg,color="#2d6a4f")=>{setNotif({msg,color});setTimeout(()=>setNotif(null),3500);};
-  const setACl=v=>{setNavH(h=>[...h.slice(-20),{aCl,aTri,aTab}]);setAClR(v);};
-  const setATri=v=>{setNavH(h=>[...h.slice(-20),{aCl,aTri,aTab}]);setATriR(v);};
-  const setATab=v=>{setNavH(h=>[...h.slice(-20),{aCl,aTri,aTab}]);setATabR(v);};
-  const hRet=()=>{if(!navH.length)return;const p=navH[navH.length-1];setNavH(h=>h.slice(0,-1));setAClR(p.aCl);setATriR(p.aTri);setATabR(p.aTab);};
+  const setACl=setAClR;
+  const setATri=setATriR;
+  const setATab=setATabR;
 
   const cd=appState.classesData[aCl]||mCl(aCl);
   const{sigs,eleves,nextId,matieres}=cd;
@@ -1217,9 +1241,6 @@ function App(){
   const sEl=useCallback((fn)=>{setAppState(s=>{const p=s.classesData[aCl]?.eleves||[];const n=typeof fn==="function"?fn(p):fn;return{...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],eleves:n}}};});setUnsaved(true);},[aCl]);
   const uEl=useCallback((id,f,v)=>sEl(p=>p.map(e=>e.id===id?{...e,[f]:v}:e)),[sEl]);
   const uNote=useCallback((id,t,m,v)=>(v!==""&&!(Number(v)>=0&&Number(v)<=BAREME))?notify("Note refusée : le barème est sur 10 (de 0 à 10).","#c00"):sEl(p=>p.map(e=>e.id!==id?e:{...e,notes:{...e.notes,[t]:{...e.notes[t],[m]:v}}})),[sEl]);
-  const addEl=useCallback(()=>{const viser=()=>setTimeout(()=>{const l=document.querySelectorAll('input.ii[data-col="0"]');l[l.length-1]?.focus();},80);
-    const d=eleves[eleves.length-1];if(d&&!(d.prenom||"").trim()&&!(d.nom||"").trim()){notify("Une ligne vide est prête : saisissez le prénom et le nom.");viser();return;}
-    const id=Math.max(nextId||1,...eleves.map(e=>e.id+1));setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],eleves:[...s.classesData[aCl].eleves,mEl(id)],nextId:id+1}}}));setUnsaved(true);viser();},[nextId,eleves,aCl]);
   const rmEl=useCallback((id)=>{const el=eleves.find(e=>e.id===id);if(!window.confirm(`Supprimer définitivement ${el?.prenom||""} ${el?.nom||"cette ligne"} et ses notes ?`))return;const o=lPriv();delete o[header.classe+"#"+id];sPriv(o);sEl(p=>p.filter(e=>e.id!==id));},[sEl,header.classe,eleves]);
   const saveMat=(nm)=>{setAppState(s=>({...s,classesData:{...s.classesData,[aCl]:{...s.classesData[aCl],matieres:nm}}}));setUnsaved(true);setShowMat(false);notify("✅ Matières mises à jour !");};
   const addCl=(nom)=>{if(!nom.trim()||appState.availableClasses.includes(nom.trim())){notify("Classe existante ou vide.","#c05a00");return;}const n=nom.trim();setAppState(s=>({...s,availableClasses:[...s.availableClasses,n],classesData:{...s.classesData,[n]:(()=>{const m=mCl(n),ref=s.classesData[aCl];if(ref){COMMUN.forEach(k=>{m.header[k]=ref.header[k];});m.sigs={...ref.sigs,droite:m.sigs.droite};}return m;})()}}));setAClR(n);notify(`✅ Classe "${n}" ajoutée !`);};
@@ -1256,6 +1277,8 @@ function App(){
       const base=c.eleves.filter(remplie).map(e=>{const l=lignes.find(x=>x.id===e.id);return l?{...e,matricule:l.mat}:e;});
       const nv=lignes.filter(x=>!x.id).map(x=>({...mEl(),prenom:x.prenom,nom:x.nom,sexe:x.sexe||"M",matricule:x.mat}));
       return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...base,...nv,mEl()]}}};});setUnsaved(true);notify(`${lignes.length} ligne(s) importée(s) dans ${aCl}.`);};
+  const inscrire=d=>{if(eleves.some(e=>nomCle(e)===nomCle(d))&&!window.confirm(`${d.prenom} ${d.nom} existe déjà dans cette classe. L'inscrire quand même ?`))return false;
+    setAppState(s=>{const c=s.classesData[aCl];return{...s,classesData:{...s.classesData,[aCl]:{...c,eleves:[...c.eleves.filter(remplie),{...mEl(),...d},mEl()]}}};});setUnsaved(true);notify(`✅ ${d.prenom} ${d.nom} inscrit(e) en ${aCl}.`);return true;};
   const impL=<ImportListe key={aCl} eleves={eleves} addMany={addMany}/>;
   const stAI=useMemo(()=>cStat(eI,matieres,aTri,"ann"),[eI,matieres]);
 
@@ -1287,17 +1310,16 @@ function App(){
         {TR.map(t=><option key={t} value={t} style={{background:"#1a3a2a"}}>{t} Tri.</option>)}
       </select>
       <div style={{display:"flex",flexWrap:"wrap",gap:3}}>
-        {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"},{id:"liste",l:"🪪 Liste"},{id:"ages",l:"🎂 Âges"}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
+        {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"},...(isA?[{id:"liste",l:"📝 Inscription"}]:[]),{id:"ages",l:"🎂 Âges"}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
       </div>
       <div style={{display:"flex",gap:3,flexWrap:"wrap",marginLeft:"auto"}}>
-        {isA&&<button className="ab" data-nom="Enregistrer" onClick={mSave} style={{background:unsaved?"#f5c842":"#4a7a2a",color:unsaved?"#1a1208":"#fff"}}>💾{unsaved?"●":""}</button>}
-        <button className="ab" onClick={()=>setShowPD(true)} style={{background:"#2d6a4f",color:"#fff"}}>🖨️ PDF</button>
-        {isA&&<button className="ab" onClick={()=>{SORTIE=[];try{pSaisie({header,sigs,ranked:rI,mat:matieres,tri:aTri,opts:{nb:Math.max(1,rI.length),vierge:false}});xlsx(SORTIE,`notes_${header.classe}_${aTri}`.replace(/[^\wÀ-ÿ-]+/g,"_")).catch(e=>alert("Export Excel impossible : "+e.message));}finally{SORTIE=null;}}} style={{background:"#1a6a30",color:"#fff"}}>📊 XLS</button>}
+        {isA&&<button className="ab" aria-label="Enregistrer" data-nom="Enregistrer" onClick={mSave} style={{background:unsaved?"#f5c842":"#4a7a2a",color:unsaved?"#1a1208":"#fff"}}>💾{unsaved?"●":""}</button>}
+        <button className="ab" onClick={()=>setShowPD(true)} style={{background:"#2d6a4f",color:"#fff"}}>🖨️ Imprimer / Exporter</button>
         {isA&&<button className="ab" onClick={()=>setShowCfg(v=>!v)} style={{background:"#8a6a20",color:"#fff"}}>⚙️ En-tête</button>}
-        {isA&&<button className="ab" data-nom="Gérer les classes" onClick={()=>setShowCM(true)} style={{background:"#3a5a8a",color:"#fff"}}>🏫</button>}
-        {isA&&<button className="ab" data-nom="Réinitialiser la classe" onClick={()=>setShowRC(true)} style={{background:"#9a2a1a",color:"#fff"}}>🔄</button>}
-        <button className="ab" data-nom="Changer le mot de passe" onClick={()=>setShowCP(true)} style={{background:"#5a4a7a",color:"#fff"}}>🔑</button>
-        <button className="ab" data-nom="Se déconnecter" onClick={()=>setSession(null)} style={{background:"#555",color:"#fff"}}>🚪</button>
+        {isA&&<button className="ab" aria-label="Gérer les classes" data-nom="Gérer les classes" onClick={()=>setShowCM(true)} style={{background:"#3a5a8a",color:"#fff"}}>🏫</button>}
+        {isA&&<button className="ab" aria-label="Réinitialiser la classe" data-nom="Réinitialiser la classe" onClick={()=>setShowRC(true)} style={{background:"#9a2a1a",color:"#fff"}}>🔄</button>}
+        <button className="ab" aria-label="Changer le mot de passe" data-nom="Changer le mot de passe" onClick={()=>setShowCP(true)} style={{background:"#5a4a7a",color:"#fff"}}>🔑</button>
+        <button className="ab" aria-label="Se déconnecter" data-nom="Se déconnecter" onClick={()=>setSession(null)} style={{background:"#555",color:"#fff"}}>🚪</button>
       </div>
     </div></div>
 
@@ -1326,7 +1348,7 @@ function App(){
 
     {/* CONTENU */}
     <div className="ct">
-      {aTab==="saisie"&&<SaisieTab imp={impL} header={header} sigs={sigs} ranked={(isA?eleves:eI).map(e=>(isA?ranked:rI).find(x=>x.id===e.id)).filter(Boolean)} matieres={matieres} tri={aTri} isAdmin={isA} eI={eI} aCl={aCl} uEl={uEl} uNote={uNote} addEl={addEl} rmEl={rmEl} mSave={mSave} unsaved={unsaved} onMat={()=>setShowMat(true)}/>}
+      {aTab==="saisie"&&<SaisieTab header={header} sigs={sigs} ranked={(isA?eleves:eI).map(e=>(isA?ranked:rI).find(x=>x.id===e.id)).filter(Boolean)} matieres={matieres} tri={aTri} isAdmin={isA} eI={eI} aCl={aCl} uEl={uEl} uNote={uNote} rmEl={rmEl} onMat={()=>setShowMat(true)}/>}
 
       {aTab==="resultats"&&<div style={{background:"#fff",borderRadius:8,padding:"16px 14px",boxShadow:"0 2px 12px rgba(0,0,0,.1)",maxWidth:760,margin:"0 auto"}}>
         <OHdr header={header} titre={`RÉSULTATS DES ÉVALUATIONS DU ${aTri.toUpperCase()} TRIMESTRE`}/>
@@ -1361,14 +1383,11 @@ function App(){
       {aTab==="annuelle"&&<AnnTab header={header} sigs={sigs} ranked={rAI} stats={stAI}/>}
 
       {aTab==="ages"&&<AgesTab key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
-      {aTab==="liste"&&<ListeTab imp={impL} key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
+      {aTab==="liste"&&<ListeTab inscrire={inscrire} imp={impL} key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
       {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={eI} matieres={matieres} isAdmin={isA} uEl={uEl}/>}
     </div>
 
-    {/* BOUTON RETOUR */}
-    <button className="rb" onClick={hRet} disabled={!navH.length}>
-      ◀ Retour {navH.length>0&&<span style={{fontSize:10,opacity:.7}}>({navH.length})</span>}
-    </button>
+
 
     {(revoir.conflits.length+revoir.copies.length)>0&&<button className="rv" onClick={()=>setShowRv(true)}>⚠️ {revoir.conflits.length+revoir.copies.length} à vérifier</button>}
     {showRv&&<RevoirDlg revoir={revoir} isAdmin={isA} onClose={()=>setShowRv(false)}
