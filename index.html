@@ -62,6 +62,7 @@ button:focus-visible,label.ab:focus-within{outline:3px solid #f5c842;outline-off
 .ct tbody tr:hover td{background:#fff8dc;}
 @media(max-width:700px){.tb,.ab{min-height:34px;}.ct{padding:10px 6px 90px;}input:not(.ii):not(.ni),select:not(.ii):not(.ni),textarea{font-size:16px!important;}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;}}
+ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;} input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
 </style>
 </head>
 <body>
@@ -194,7 +195,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.7.0";
+const APP_VERSION="2.8.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -774,12 +775,29 @@ function chargerOCR(){
   if(window.Tesseract)return Promise.resolve();
   return new Promise((ok,ko)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";x.onload=ok;x.onerror=()=>{x.remove();ko(new Error("Lecture de photo indisponible : vérifiez la connexion internet."));};document.head.appendChild(x);});
 }
+function CameraDlg({onPhoto,onClose}){
+  const video=useRef(null);const[err,setErr]=useState("");const[pret,setPret]=useState(false);
+  useEffect(()=>{let flux=null,fini=false;(async()=>{try{
+      flux=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+      if(fini){flux.getTracks().forEach(t=>t.stop());return;}
+      video.current.srcObject=flux;await video.current.play();setPret(true);
+    }catch(e){setErr(e&&e.name==="NotAllowedError"?"Accès à la caméra refusé. Autorisez la caméra pour ce site dans le navigateur, puis réessayez.":"Caméra indisponible sur cet appareil. Choisissez plutôt une photo.");}})();
+    return()=>{fini=true;flux&&flux.getTracks().forEach(t=>t.stop());};},[]);
+  const prendre=()=>{const v=video.current,c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>{if(b){onClose();onPhoto(b);}},"image/jpeg",.92);};
+  return(<div className="mb"><div className="mo" role="dialog" aria-label="Caméra">
+    <b>Photographier une liste</b>
+    {err?<div role="alert" style={{color:"#c00",fontSize:13,margin:"10px 0"}}>{err}</div>:<video ref={video} muted playsInline style={{display:"block",width:"100%",maxHeight:"60vh",background:"#000",borderRadius:6,margin:"10px 0"}}/>}
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="ab" style={{flex:1}} onClick={onClose}>Annuler</button>
+      <label className="ab" style={{flex:1,textAlign:"center",cursor:"pointer"}}>Choisir une photo<input type="file" accept="image/*" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];if(f){onClose();onPhoto(f);}}}/></label>
+      <button className="ab" disabled={!pret} style={{flex:2,background:"#1a3a2a",color:"#fff",opacity:pret?1:.5}} onClick={prendre}>Prendre la photo</button></div></div></div>);
+}
 function ImportListe({eleves,addMany}){
+  const[camera,setCamera]=useState(false);
   const[lecture,setLecture]=useState(false);
   const[r,setR]=useState(null);const[err,setErr]=useState("");const[txt,setTxt]=useState(null);
   const montrer=lignes=>{const lus=extraireListe(lignes);if(!lus.length)throw new Error("Aucun élève trouvé. Colonnes attendues : N°, Matricule, Prénoms, Nom.");setR(preparer(lus,eleves));setErr("");};
   const choisir=async ev=>{const file=ev.target.files[0];ev.target.value="";if(!file)return;try{montrer(await lireLignes(file));}catch(e){setErr(e.message);}};
-  const photo=async ev=>{const file=ev.target.files[0];ev.target.value="";if(!file)return;setErr("");setLecture(true);
+  const photo=async file=>{setErr("");setLecture(true);
     try{await chargerOCR();const w=await window.Tesseract.createWorker("fra");
       try{const{data}=await w.recognize(file);const l=lignesPhoto(data.text);if(!l)throw new Error("Aucun nom lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);}finally{await w.terminate();}
     }catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
@@ -788,7 +806,8 @@ function ImportListe({eleves,addMany}){
   return(<div style={{marginBottom:8}}>
     <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
       <label className="ab" style={b}>📥 Importer une liste d'élèves<input type="file" aria-label="Liste d'élèves" accept=".xlsx,.docx,.csv,.txt,.doc,.xls" onChange={choisir} style={{display:"none"}}/></label>
-      <label className="ab" style={b}>{lecture?"⏳ Lecture en cours…":"📷 Photographier une liste"}<input type="file" accept="image/*" capture="environment" disabled={lecture} aria-label="Photographier une liste d'élèves" onChange={photo} style={{display:"none"}}/></label>
+      <button className="ab" style={b} disabled={lecture} onClick={()=>setCamera(true)}>{lecture?"⏳ Lecture en cours…":"📷 Photographier une liste"}</button>
+      {camera&&<CameraDlg onPhoto={photo} onClose={()=>setCamera(false)}/>}
       <button className="ab" style={b} onClick={()=>setTxt("")}>📋 Coller un tableau</button>
       <button className="ab" style={b} onClick={modele}>⬇️ Modèle Excel</button></div>
     {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:4}}>{err}</div>}
