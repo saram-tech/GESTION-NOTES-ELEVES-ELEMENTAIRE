@@ -186,13 +186,15 @@ const CCP=["1ère Année","2ème Année"];
 const TR=["1er","2ème","3ème"];
 const DV="Travail - Justice - Solidarité";
 const BCL=["1ère Année","2ème Année","3ème Année","4ème Année","5ème Année","6ème Année"];
-const CDC={admin:{password:"Admin@2025",role:"admin"},visiteur:{password:"Visit@2025",role:"visiteur"}};
+const CDC={admin:{password:"Admin@",role:"admin"},visiteur:{password:"Visit@",role:"visiteur"}};
+// Remplace les anciens mots de passe par défaut déjà enregistrés (les mots de passe personnalisés sont conservés)
+function majMdp(c){if(!c)return c;const r={...c};[["admin","Admin@2025"],["visiteur","Visit@2025"]].forEach(([k,old])=>{if(r[k]?.password===old)r[k]={...r[k],password:CDC[k].password};});return r;}
 const RCC={admin:"RESET-ADMIN",visiteur:"RESET-VISIT"};
 const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.4.3";
+const APP_VERSION="2.5.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -482,10 +484,10 @@ function dl(pages,fmtF,nom){
 }
 const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const emb=`<img src="${LOGO_A}" style="position:absolute;left:41%;top:14px;width:10%;max-width:74px">`;
-const rep_=`<div style="position:absolute;right:11%;top:18px;display:flex;align-items:center;gap:6px;white-space:nowrap"><span>RÉPUBLIQUE DE</span><img src="${LOGO_G}" alt="Guinée" style="height:30px"></div>`;
-function bHdr(h){const v=x=>x?esc(x):"…………………";const td='style="border:none;height:auto;padding:0 4px;vertical-align:top;';return`<table width="100%" style="width:100%;border-collapse:collapse;border:1px dotted #000;border-bottom:none;font-size:8.5pt;line-height:1.2;color:#000"><tr><td ${td}width:38%;text-align:left"><u>${esc(h.mepu||"MEPU-A")}</u><br>IRE : ${v(h.ire)} · DPE : ${v(h.dpe??h.ire)}<br>DSE : ${v(h.dsee)}<br>EP : ${v(h.ep)}<br><b>CLASSE : ${v(h.classe)}</b></td><td ${td}width:20%;text-align:center"><img src="${LOGO_A}" width="48" style="width:48px"></td><td ${td}width:42%;text-align:center"><span style="white-space:nowrap">RÉPUBLIQUE DE <img src="${LOGO_G}" alt="Guinée" height="24" style="height:24px;vertical-align:middle"></span><br><i>${DV}</i></td></tr></table>`;}
+const rep_=`<div style="position:absolute;right:11%;top:18px;display:flex;align-items:baseline;gap:6px;white-space:nowrap"><span>RÉPUBLIQUE DE</span><img src="${LOGO_G}" alt="Guinée" style="height:30px"></div>`;
+function bHdr(h){const v=x=>x?esc(x):"…………………";const td='style="border:none;height:auto;padding:0 4px;vertical-align:top;';return`<table width="100%" style="width:100%;border-collapse:collapse;border:1px dotted #000;border-bottom:none;font-size:8.5pt;line-height:1.2;color:#000"><tr><td ${td}width:38%;text-align:left"><u>${esc(h.mepu||"MEPU-A")}</u><br>IRE : ${v(h.ire)} · DPE : ${v(h.dpe??h.ire)}<br>DSE : ${v(h.dsee)}<br>EP : ${v(h.ep)}<br><b>CLASSE : ${v(h.classe)}</b></td><td ${td}width:20%;text-align:center"><img src="${LOGO_A}" width="48" style="width:48px"></td><td ${td}width:42%;text-align:center"><span style="white-space:nowrap">RÉPUBLIQUE DE <img src="${LOGO_G}" alt="Guinée" height="24" style="height:24px;vertical-align:baseline"></span><br><i>${DV}</i></td></tr></table>`;}
 function bTit(t,an){return`<div style="border:1px dotted #000;border-top:none;text-align:center;padding:0 2px 2px;margin-bottom:4px;font-size:10pt;line-height:1.2;color:#000"><div>${t}</div><div>ANNÉE - SCOLAIRE : ${esc(an)}</div>${!/^RÉSULTATS/.test(t)?"":'<div style="font-style:italic;text-decoration:underline">Classement par ordre de mérite</div>'}</div>`;}
-function bHdrS(h){const v=x=>x?esc(String(x).toUpperCase()):"…………………………";const td='style="border:none;height:auto;width:33%;font-size:9pt;font-weight:700;';return`<table width="100%" style="width:100%;border-collapse:collapse"><tr><td ${td}text-align:left">IRE : ${v(h.ire)}<br>DPE : ${v(h.dpe??h.ire)}<br>DSE : ${v(h.dsee)}<br>EP : ${v(h.ep)}</td><td ${td}text-align:center"><img src="${LOGO_A}" width="56" style="width:56px"></td><td ${td}text-align:center"><span style="white-space:nowrap">RÉPUBLIQUE DE <img src="${LOGO_G}" alt="Guinée" height="28" style="height:28px;vertical-align:middle"></span><br>${DV}</td></tr></table>`;}
+function bHdrS(h){const v=x=>x?esc(String(x).toUpperCase()):"…………………………";const td='style="border:none;height:auto;width:33%;font-size:9pt;font-weight:700;';return`<table width="100%" style="width:100%;border-collapse:collapse"><tr><td ${td}text-align:left">IRE : ${v(h.ire)}<br>DPE : ${v(h.dpe??h.ire)}<br>DSE : ${v(h.dsee)}<br>EP : ${v(h.ep)}</td><td ${td}text-align:center"><img src="${LOGO_A}" width="56" style="width:56px"></td><td ${td}text-align:center"><span style="white-space:nowrap">RÉPUBLIQUE DE <img src="${LOGO_G}" alt="Guinée" height="28" style="height:28px;vertical-align:baseline"></span><br>${DV}</td></tr></table>`;}
 const canTit=t=>({"Vu le DSEE":"Vu le DSE","Chargé(e) de cours":"Chargé(e) de classe"}[t]||t);
 function vides(de,a,cols,interl){let r="";for(let i=de;i<a;i++){r+=`<tr><td style="text-align:center">${i+1}</td>${"<td></td>".repeat(cols-1)}</tr>`;if(interl)r+=`<tr class="lg"><td colspan="${cols}"></td></tr>`;}return r;}
 const nbCan=(n,max)=>n<=23?23:Math.max(n,max);
@@ -737,19 +739,44 @@ async function modele(){
   [6,16,30,20,8].forEach((w,i)=>{ws.getColumn(i+1).width=w;});ws.getColumn(2).numFmt="@";
   sauver(new Blob([await wb.xlsx.writeBuffer()]),"modele_liste_eleves.xlsx");
 }
+// ═══ PHOTO D'UNE LISTE : lecture du texte (OCR) puis correction avant import ═══
+function lignesPhoto(texte){
+  return texte.split(/\r?\n/).map(l=>{
+    if(/matric|pr[ée]noms?\b|r[ée]publique|liste|classe|ann[ée]e/i.test(l))return"";
+    const t=l.replace(/[|_\[\]{}();,:]+/g," ").trim().split(/\s+/).filter(x=>x);
+    if(t.length&&/^\d{1,3}[.)\-]?$/.test(t[0]))t.shift();
+    let mat="",sexe="";
+    const i=t.findIndex(x=>/\d/.test(x)&&x.length>=4);if(i>=0)mat=t.splice(i,1)[0];
+    if(t.length>2&&/^[MFG]$/i.test(t[t.length-1]))sexe=t.pop().toUpperCase();
+    const m=t.filter(x=>/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’.\-]*$/.test(x));
+    if(m.length<2)return"";
+    const nom=m.pop();
+    return[mat,m.join(" "),nom,sexe].join(";");
+  }).filter(x=>x).join("\n");
+}
+function chargerOCR(){
+  if(window.Tesseract)return Promise.resolve();
+  return new Promise((ok,ko)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";x.onload=ok;x.onerror=()=>{x.remove();ko(new Error("Lecture de photo indisponible : vérifiez la connexion internet."));};document.head.appendChild(x);});
+}
 function ImportListe({eleves,addMany}){
+  const[lecture,setLecture]=useState(false);
   const[r,setR]=useState(null);const[err,setErr]=useState("");const[txt,setTxt]=useState(null);
   const montrer=lignes=>{const lus=extraireListe(lignes);if(!lus.length)throw new Error("Aucun élève trouvé. Colonnes attendues : N°, Matricule, Prénoms, Nom.");setR(preparer(lus,eleves));setErr("");};
   const choisir=async ev=>{const file=ev.target.files[0];ev.target.value="";if(!file)return;try{montrer(await lireLignes(file));}catch(e){setErr(e.message);}};
+  const photo=async ev=>{const file=ev.target.files[0];ev.target.value="";if(!file)return;setErr("");setLecture(true);
+    try{await chargerOCR();const w=await window.Tesseract.createWorker("fra");
+      try{const{data}=await w.recognize(file);const l=lignesPhoto(data.text);if(!l)throw new Error("Aucun nom lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);}finally{await w.terminate();}
+    }catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
   const coller=()=>{try{montrer(txt.split(/\r?\n/).map(l=>l.split(/\t|;|,/)));setTxt(null);}catch(e){setErr(e.message);}};
   const nv=r?r.filter(x=>x.etat==="nouveau"||x.id):[];const b={background:"#3a5a8a",color:"#fff",display:"inline-block"},c={border:"1px solid #999",padding:"2px 4px",fontSize:11};
   return(<div style={{marginBottom:8}}>
     <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
       <label className="ab" style={b}>📥 Importer une liste d'élèves<input type="file" aria-label="Liste d'élèves" accept=".xlsx,.docx,.csv,.txt,.doc,.xls" onChange={choisir} style={{display:"none"}}/></label>
+      <label className="ab" style={b}>{lecture?"⏳ Lecture en cours…":"📷 Photographier une liste"}<input type="file" accept="image/*" capture="environment" disabled={lecture} aria-label="Photographier une liste d'élèves" onChange={photo} style={{display:"none"}}/></label>
       <button className="ab" style={b} onClick={()=>setTxt("")}>📋 Coller un tableau</button>
       <button className="ab" style={b} onClick={modele}>⬇️ Modèle Excel</button></div>
     {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:4}}>{err}</div>}
-    {txt!==null&&<div className="mb"><div className="mo"><b>Collez les lignes copiées depuis Excel</b><p style={{fontSize:12}}>N°, Matricule, Prénoms, Nom (Sexe facultatif)</p>
+    {txt!==null&&<div className="mb"><div className="mo"><b>Vérifiez ou collez les lignes</b><p style={{fontSize:12}}>Une ligne par élève : Matricule ; Prénoms ; Nom ; Sexe (M ou F). Corrigez les erreurs de lecture avant l'aperçu.</p>
       <textarea aria-label="Tableau à coller" value={txt} onChange={e=>setTxt(e.target.value)} rows={10} style={{width:"100%"}}/>
       <div style={{display:"flex",gap:8,marginTop:8}}><button className="ab" style={{flex:1}} onClick={()=>setTxt(null)}>Annuler</button><button className="ab" style={{...b,flex:2}} onClick={coller}>Voir l'aperçu</button></div></div></div>}
     {r&&<div className="mb"><div className="mo" style={{maxWidth:640}}><b>Vérifiez la liste : {nv.length} ligne(s) à enregistrer</b>
@@ -1099,7 +1126,7 @@ function MoyMatTab({header,sigs,eleves,matieres,isAdmin,uEl}){
 }
 function App(){
   const[session,setSession]=useState(()=>{try{const s=sessionStorage.getItem("gn_sess");return s?JSON.parse(s):null;}catch{return null;}});
-  const[creds,setCreds]=useState(()=>lLoc()?.credentials||CDC);
+  const[creds,setCreds]=useState(()=>majMdp(lLoc()?.credentials)||CDC);
   const[appState,setAppState]=useState(()=>{const s=lLoc();if(s?.classesData){const{credentials,...x}=pourEcran(s);return x;}const{credentials,...d}=bDef();return d;});
   const[loading,setLoading]=useState(true);
   const[sync,setSync]=useState({etat:"saving"});
@@ -1149,7 +1176,7 @@ function App(){
   const marquer=a=>{const m=mem.current;if(a&&!m.attente)m.annee=anneeSco();m.attente=a;if(!m.ancien)ecrireJ("gn_sync_ptny",{p:PROTO,attente:a,annee:m.annee});};
   const appliquer=d=>{
     const ecran=pourEcran(d,courant.current.appState),{credentials,...etat}=ecran,c=credentials||courant.current.creds;
-    courant.current={appState:etat,creds:c};setAppState(etat);setCreds(c);
+    courant.current={appState:etat,creds:majMdp(c)};setAppState(etat);setCreds(majMdp(c));
     setAClR(a=>etat.availableClasses.includes(a)?a:etat.availableClasses[0]||"");sLoc({...etat,credentials:c});
   };
   const ancrer=(d,v,rev)=>{const m=mem.current;m.base=d;m.v=v;m.rev=rev;ecrireJ("gn_base_ptny",{v,d,rev});};
