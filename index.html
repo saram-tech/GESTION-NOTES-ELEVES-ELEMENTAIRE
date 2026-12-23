@@ -518,10 +518,10 @@ function lgV(n,c){return Array.from({length:n},()=>`<tr class="lg">${Array.from(
 
 function pSaisie({header,sigs,ranked,mat,tri,opts={}}){
   const{nb=ranked.length,interl=false,vierge=false}=opts;
-  const hC=`<th>N°</th><th>Rang</th><th style="min-width:80px">Prénoms</th><th style="min-width:70px">NOM</th><th>Sexe</th>${mat.map(thM).join("")}<th>Total</th><th>Moy T1</th><th>Moy T2</th><th>Moy T3</th><th>Tot Moy</th><th>Moy Ann.</th><th>Obs.</th>`;
+  const hC=`<th>N°</th><th>Rang</th><th>Matricule</th><th style="min-width:80px">Prénoms</th><th style="min-width:70px">NOM</th><th>Sexe</th>${mat.map(thM).join("")}<th>Total</th><th>Moy T1</th><th>Moy T2</th><th>Moy T3</th><th>Tot Moy</th><th>Moy Ann.</th><th>Obs.</th>`;
   let rows="";
   if(!vierge){
-    ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"font-weight:bold":"";const n=e.notes[tri]||{};const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;rows+=`<tr style="background:${i%2===0?"#fff":"#f9f9f9"}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="${fw}">${cap(e.prenom)}</td><td style="${fw}">${e.nom.toUpperCase()}</td><td style="text-align:center">${e.sexe}</td>${mat.map(m=>`<td style="text-align:center">${n[m]??""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td>${TR.map(t=>`<td style="text-align:center">${e.c[t]?.moy!==null?fmt(e.c[t].moy):""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c.totalMoy!==null?fmt(e.c.totalMoy):""}</td><td style="text-align:center;font-weight:900">${e.c.moyAnn!==null?fmt(e.c.moyAnn):""}</td><td style="font-size:8pt">${gObs(e.c[tri]?.moy)}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="${mat.length+13}"></td></tr>`;});
+    ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"font-weight:bold":"";const n=e.notes[tri]||{};const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;rows+=`<tr style="background:${i%2===0?"#fff":"#f9f9f9"}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="text-align:center">${esc(e.matricule)}</td><td style="${fw}">${cap(e.prenom)}</td><td style="${fw}">${e.nom.toUpperCase()}</td><td style="text-align:center">${e.sexe}</td>${mat.map(m=>`<td style="text-align:center">${n[m]??""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td>${TR.map(t=>`<td style="text-align:center">${e.c[t]?.moy!==null?fmt(e.c[t].moy):""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c.totalMoy!==null?fmt(e.c.totalMoy):""}</td><td style="text-align:center;font-weight:900">${e.c.moyAnn!==null?fmt(e.c.moyAnn):""}</td><td style="font-size:8pt">${gObs(e.c[tri]?.moy)}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="${mat.length+13}"></td></tr>`;});
     rows+=vides(Math.min(nb,ranked.length),nb,mat.length+13,interl);
   }else rows=vides(0,nb,mat.length+13,interl);
   const st=cStat(vierge?[]:ranked.slice(0,nb),mat,tri,"trim");
@@ -529,15 +529,15 @@ function pSaisie({header,sigs,ranked,mat,tri,opts={}}){
 }
 function pResultats({header,sigs,ranked,mat,tri,opts={}}){
   const{nb=ranked.length,interl=false,vierge=false}=opts;let rows="";
-  if(!vierge){ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"bold":"normal";const m=e.c[tri]?.moy;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;const pM=i>0?ranked[i-1].c[tri]?.moy:null;const sep=i>0&&isAd(pM)&&!isAd(m)&&m!==null;rows+=`<tr class="${sep?"sep":""}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="font-weight:${fw}">${cap(e.prenom)}</td><td style="font-weight:${fw}">${e.nom.toUpperCase()}</td><td style="text-align:center">${m!==null&&e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td><td style="text-align:center;font-weight:700">${m!==null?fmt(m):""}</td><td style="font-size:9pt">${gObs(m)}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="7"></td></tr>`;});rows+=vides(Math.min(nb,ranked.length),nb,7,interl);}else rows=vides(0,nb,7,interl);
+  if(!vierge){ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"bold":"normal";const m=e.c[tri]?.moy;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;const pM=i>0?ranked[i-1].c[tri]?.moy:null;const sep=i>0&&isAd(pM)&&!isAd(m)&&m!==null;rows+=`<tr class="${sep?"sep":""}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="text-align:center">${esc(e.matricule)}</td><td style="font-weight:${fw}">${cap(e.prenom)}</td><td style="font-weight:${fw}">${e.nom.toUpperCase()}</td><td style="text-align:center">${m!==null&&e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td><td style="text-align:center;font-weight:700">${m!==null?fmt(m):""}</td><td style="font-size:9pt">${gObs(m)}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="8"></td></tr>`;});rows+=vides(Math.min(nb,ranked.length),nb,8,interl);}else rows=vides(0,nb,8,interl);
   const st=cStat(vierge?[]:ranked.slice(0,nb),mat,tri,"trim");
-  oPW(`${bHdr(header)}${bTit(`RÉSULTATS DES ÉVALUATIONS DU ${tri.toUpperCase()} TRIMESTRE`,header.annee)}<table><thead><tr><th>N°</th><th>Rang</th><th style="width:30%">Prénoms</th><th style="width:24%">Nom</th><th>Total des notes</th><th>Moyenne</th><th>Obs.</th></tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,false);
+  oPW(`${bHdr(header)}${bTit(`RÉSULTATS DES ÉVALUATIONS DU ${tri.toUpperCase()} TRIMESTRE`,header.annee)}<table><thead><tr><th>N°</th><th>Rang</th><th>Matricule</th><th style="width:30%">Prénoms</th><th style="width:24%">Nom</th><th>Total des notes</th><th>Moyenne</th><th>Obs.</th></tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,false);
 }
 function pAnnuelle({header,sigs,ranked,mat,opts={}}){
   const{nb=ranked.length,interl=false,vierge=false}=opts;let rows="";
-  if(!vierge){ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"bold":"normal";const moy=e.c.moyAnn;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;const pM=i>0?ranked[i-1].c.moyAnn:null;const sep=i>0&&isAd(pM)&&!isAd(moy)&&moy!==null;rows+=`<tr class="${sep?"sep":""}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="font-weight:${fw}">${cap(e.prenom)}</td><td style="font-weight:${fw}">${e.nom.toUpperCase()}</td>${TR.map(t=>`<td style="text-align:center">${e.c[t]?.moy!==null?fmt(e.c[t].moy):""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c.totalMoy!==null?fmt(e.c.totalMoy):""}</td><td style="text-align:center;font-weight:900">${moy!==null?fmt(moy):""}</td><td style="font-size:9pt">${gObs(moy)}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="9"></td></tr>`;});rows+=vides(Math.min(nb,ranked.length),nb,10,interl);}else rows=vides(0,nb,10,interl);
+  if(!vierge){ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"bold":"normal";const moy=e.c.moyAnn;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;const pM=i>0?ranked[i-1].c.moyAnn:null;const sep=i>0&&isAd(pM)&&!isAd(moy)&&moy!==null;rows+=`<tr class="${sep?"sep":""}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="text-align:center">${esc(e.matricule)}</td><td style="font-weight:${fw}">${cap(e.prenom)}</td><td style="font-weight:${fw}">${e.nom.toUpperCase()}</td>${TR.map(t=>`<td style="text-align:center">${e.c[t]?.moy!==null?fmt(e.c[t].moy):""}</td>`).join("")}<td style="text-align:center;font-weight:700">${e.c.totalMoy!==null?fmt(e.c.totalMoy):""}</td><td style="text-align:center;font-weight:900">${moy!==null?fmt(moy):""}</td><td style="font-size:9pt">${gObs(moy)}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="11"></td></tr>`;});rows+=vides(Math.min(nb,ranked.length),nb,11,interl);}else rows=vides(0,nb,11,interl);
   const st=cStat(vierge?[]:ranked.slice(0,nb),mat,"1er","ann");
-  oPW(`${bHdr(header)}${bTit("RÉSULTATS DES ÉVALUATIONS DE FIN D'ANNÉE",header.annee)}<table><thead><tr><th rowspan="2">N°</th><th rowspan="2">RANG</th><th rowspan="2" style="width:22%">Prénoms</th><th rowspan="2" style="width:20%">NOM</th><th colspan="3" >Moyenne</th><th rowspan="2">TOTAL</th><th rowspan="2">Moyenne annuelle</th><th rowspan="2">Obs.</th></tr><tr><th >1er Tri</th><th >2e Tri</th><th >3e Tri</th></tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,false);
+  oPW(`${bHdr(header)}${bTit("RÉSULTATS DES ÉVALUATIONS DE FIN D'ANNÉE",header.annee)}<table><thead><tr><th rowspan="2">N°</th><th rowspan="2">RANG</th><th rowspan="2">Matricule</th><th rowspan="2" style="width:22%">Prénoms</th><th rowspan="2" style="width:20%">NOM</th><th colspan="3" >Moyenne</th><th rowspan="2">TOTAL</th><th rowspan="2">Moyenne annuelle</th><th rowspan="2">Obs.</th></tr><tr><th >1er Tri</th><th >2e Tri</th><th >3e Tri</th></tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,false);
 }
 function cMat(eleves,mat){
   const avg=(m,t)=>{const v=eleves.map(e=>(e.notes[t]||{})[m]).filter(x=>x!==""&&x!==undefined&&x!==null&&!isNaN(Number(x))).map(Number);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
@@ -571,8 +571,8 @@ function pSynth({header,classes,tri,opts={}}){
 }
 function expXls(ranked,header,tri,mat){
   const tab="\t",nl="\n";let s=`${header.mepu}${tab}IRE: ${header.ire}${tab}DSEE: ${header.dsee}${tab}${tab}RÉPUBLIQUE DE GUINÉE${tab}${DV}${nl}EP: ${header.ep}${tab}CLASSE: ${header.classe}${nl}RÉSULTATS DU ${tri.toUpperCase()} TRIMESTRE${nl}ANNÉE: ${header.annee}${nl}${nl}`;
-  s+=["N°","Rang","Prénoms","NOM","Sexe",...mat,"Total","Moy T1","Moy T2","Moy T3","Tot Moy","Moy Ann","Admis","Observation"].join(tab)+nl;
-  ranked.forEach((e,i)=>{const n=e.notes[tri]||{};const m=e.c[tri]?.moy;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;s+=[i+1,rl,cap(e.prenom),e.nom.toUpperCase(),e.sexe,...mat.map(x=>n[x]||""),e.c[tri]?.total??"",fmt(e.c["1er"]?.moy),fmt(e.c["2ème"]?.moy),fmt(e.c["3ème"]?.moy),fmt(e.c.totalMoy),fmt(e.c.moyAnn),isAd(m)?"Admis":"Non admis",gObs(m)].join(tab)+nl;});
+  s+=["N°","Rang","Matricule","Prénoms","NOM","Sexe",...mat,"Total","Moy T1","Moy T2","Moy T3","Tot Moy","Moy Ann","Admis","Observation"].join(tab)+nl;
+  ranked.forEach((e,i)=>{const n=e.notes[tri]||{};const m=e.c[tri]?.moy;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;s+=[i+1,rl,e.matricule||"",cap(e.prenom),e.nom.toUpperCase(),e.sexe,...mat.map(x=>n[x]||""),e.c[tri]?.total??"",fmt(e.c["1er"]?.moy),fmt(e.c["2ème"]?.moy),fmt(e.c["3ème"]?.moy),fmt(e.c.totalMoy),fmt(e.c.moyAnn),isAd(m)?"Admis":"Non admis",gObs(m)].join(tab)+nl;});
   const blob=new Blob(["\uFEFF"+s],{type:"application/vnd.ms-excel;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`notes_${header.classe}_T${tri}.xls`;a.click();URL.revokeObjectURL(url);
 }
 
@@ -638,9 +638,9 @@ function pCahier({header:h,sigs,eleves,mat,opts}){
   const{nb,vierge}=opts;const l=lst(eleves,nb,vierge);const rg=TR.map(t=>rankEl(eleves,mat,t));
   const V=x=>x===null||x===undefined?"":fmt(x);
   const bloc=(e,i)=>{const r=e&&cEl(e,mat);return[0,1,2,3].map(k=>{const t=TR[k],q=t&&e&&rg[k].find(x=>x.id===e.id);
-    return`<tr style="${k===0?"border-top:3px solid #000":""}">${k===0?`<td rowspan="4">${i+1}<br>${esc(e?.matricule)}</td><td rowspan="4">${nomC(e)}</td>`:""}<td>${t?k+1:"Moy"}</td>${DISC.map(([,m])=>`<td>${!e?"":t?esc(e.notes[t]?.[m]):annMat(e,m)}</td>`).join("")}<td>${t&&r?V(r.c[t].total):""}</td><td>${q?q.rang:""}</td><td>${q&&q.c[t].moy!==null?gObs(q.c[t].moy):""}</td>${k===0?`<td rowspan="4"><b>${r?V(r.c.moyAnn):""}</b></td>`:""}</tr>`;}).join("");};
+    return`<tr style="${k===0?"border-top:3px solid #000":""}">${k===0?`<td rowspan="4">${i+1}</td><td rowspan="4">${esc(e?.matricule)}</td><td rowspan="4">${nomC(e)}</td>`:""}<td>${t?k+1:"Moy"}</td>${DISC.map(([,m])=>`<td>${!e?"":t?esc(e.notes[t]?.[m]):annMat(e,m)}</td>`).join("")}<td>${t&&r?V(r.c[t].total):""}</td><td>${q?q.rang:""}</td><td>${q&&q.c[t].moy!==null?gObs(q.c[t].moy):""}</td>${k===0?`<td rowspan="4"><b>${r?V(r.c.moyAnn):""}</b></td>`:""}</tr>`;}).join("");};
   const v=thM;
-  const tete=`<thead><tr><th>N° MATRICULE</th><th>PRÉNOMS ET NOM</th>${v("TRIMESTRE")}${DISC.map(([x])=>v(x)).join("")}${v("TOTAL GÉNÉRAL")}${v("RANG")}<th>OBS.</th>${v("MOYENNES ANNUELLES")}</tr></thead>`;
+  const tete=`<thead><tr><th>N°</th><th>MATRICULE</th><th>PRÉNOMS ET NOM</th>${v("TRIMESTRE")}${DISC.map(([x])=>v(x)).join("")}${v("TOTAL GÉNÉRAL")}${v("RANG")}<th>OBS.</th>${v("MOYENNES ANNUELLES")}</tr></thead>`;
   const pages=[];for(let i=0;i<l.length;i+=6)pages.push(`<table style="font-size:8pt;text-align:center">${tete}<tbody>${l.slice(i,i+6).map((e,j)=>bloc(e,i+j)).join("")}</tbody></table>`);
   oPW(couv(h,"CAHIER DES COMPOSITIONS")+SAUT+pages.join(SAUT)+`<div style="display:flex;justify-content:space-between;margin-top:10px"><b>Le/La Chargé(e) de Classe</b><b>Le DIRECTEUR<br>${esc(sigs.centre.nom)}</b></div>`,true);
 }
@@ -1283,6 +1283,7 @@ function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmE
         <thead>
           <tr>
             <th style={thS} rowSpan={2}>N°</th><th style={thS} rowSpan={2}>Rang</th>
+            <th style={thS} rowSpan={2}>Matricule</th>
             <th style={{...thS,minWidth:80,background:"#e8f4ff"}} rowSpan={2}>Prénoms</th>
             <th style={{...thS,minWidth:70,background:"#e8f4ff"}} rowSpan={2}>NOM</th>
             <th style={thS} rowSpan={2}>Sexe</th>
@@ -1304,6 +1305,7 @@ function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmE
             return(<tr key={e.id} style={{background:bg}}>
               <td style={{...tdS,textAlign:"center",color:"#777",whiteSpace:"nowrap"}}>{idx+1}{isAdmin&&(e.prenom||e.nom)&&<button data-nom="Supprimer l'élève" aria-label={`Supprimer ${e.prenom||""} ${e.nom||""}`} onClick={()=>rmEl([e.id])} style={{marginLeft:4,background:"#c00",color:"#fff",border:"none",borderRadius:3,padding:"0 4px",fontSize:10}}>✕</button>}</td>
               <td style={{...tdS,textAlign:"center",fontWeight:700}}>{rl}</td>
+              <td style={{...tdS,textAlign:"center",whiteSpace:"nowrap"}}>{e.matricule}</td>
               <td style={tdS}>{isAdmin?<input value={e.prenom} onChange={ev=>uEl(e.id,"prenom",ev.target.value)} className="ii" data-row={idx} data-col="0" style={{fontWeight:fw,minWidth:75}} placeholder="Prénom"/>:<span style={{fontWeight:fw}}>{cap(e.prenom)}</span>}</td>
               <td style={tdS}>{isAdmin?<input value={majNom(e.nom)} autoCapitalize="characters" onChange={ev=>uEl(e.id,"nom",ev.target.value)} className="ii" data-row={idx} data-col="1" style={{fontWeight:fw,minWidth:65}} placeholder="NOM"/>:<span style={{fontWeight:fw}}>{e.nom.toUpperCase()}</span>}</td>
               <td style={{...tdS,textAlign:"center"}}>{isAdmin?<select className="ii" value={e.sexe} onChange={ev=>uEl(e.id,"sexe",ev.target.value)} style={{cursor:"pointer",width:38,minWidth:38}}><option>M</option><option>F</option></select>:e.sexe}</td>
@@ -1340,6 +1342,7 @@ function AnnTab({header,sigs,ranked,stats}){
     :<table style={{borderCollapse:"collapse",width:"100%",fontSize:11,marginTop:4}}>
       <thead><tr>
         <th style={thP} rowSpan={2}>N°</th><th style={thP} rowSpan={2}>Rang</th>
+        <th style={thP} rowSpan={2}>Matricule</th>
         <th style={{...thP,width:"22%"}} rowSpan={2}>Prénoms</th>
         <th style={{...thP,width:"20%"}} rowSpan={2}>NOM</th>
         <th style={{...thP,background:"#e4ede4"}} colSpan={3}>Moyenne</th>
@@ -1357,6 +1360,7 @@ function AnnTab({header,sigs,ranked,stats}){
         return(<tr key={e.id} style={{background:idx%2===0?"#fff":"#f7f9f7",borderTop:sep?"3px solid #111":undefined}}>
           <td style={{...tdP,textAlign:"center"}}>{idx+1}</td>
           <td style={{...tdP,textAlign:"center",fontWeight:700}}>{rl}</td>
+          <td style={{...tdP,textAlign:"center"}}>{e.matricule}</td>
           <td style={{...tdP,fontWeight:fw}}>{cap(e.prenom)}</td>
           <td style={{...tdP,fontWeight:fw}}>{e.nom.toUpperCase()}</td>
           {TR.map(t=><td key={t} style={{...tdP,textAlign:"center"}}>{e.c[t]?.moy!==null?fmt(e.c[t].moy):""}</td>)}
@@ -1697,6 +1701,7 @@ function App(){
         :<table style={{borderCollapse:"collapse",width:"100%",fontSize:11,marginTop:10}}>
           <thead><tr>
             <th style={thP}>N°</th><th style={thP}>Rang</th>
+            <th style={thP}>Matricule</th>
             <th style={{...thP,width:"28%"}}>Prénoms</th>
             <th style={{...thP,width:"22%"}}>NOM</th>
             <th style={{...thP,width:"12%"}}>Total<br/>notes</th>
@@ -1709,6 +1714,7 @@ function App(){
             return(<tr key={e.id} style={{background:idx%2===0?"#fff":"#f7f9f7",borderTop:sep?"3px solid #111":undefined}}>
               <td style={{...tdP,textAlign:"center"}}>{idx+1}</td>
               <td style={{...tdP,textAlign:"center",fontWeight:700}}>{rl}</td>
+              <td style={{...tdP,textAlign:"center"}}>{e.matricule}</td>
               <td style={{...tdP,fontWeight:fw}}>{cap(e.prenom)}</td>
               <td style={{...tdP,fontWeight:fw}}>{e.nom.toUpperCase()}</td>
               <td style={{...tdP,textAlign:"center"}}>{m!==null&&e.c[aTri]?.total!==null?fmt(e.c[aTri].total):""}</td>
