@@ -61,6 +61,8 @@ button:focus-visible,label.ab:focus-within{outline:3px solid #f5c842;outline-off
 .ct>div{border-radius:10px;box-shadow:0 1px 3px rgba(20,50,35,.14);}
 .ct tbody tr:hover td{background:#fff8dc;}
 @media(max-width:700px){.tb,.ab{min-height:34px;}.ct{padding:10px 6px 90px;}input:not(.ii):not(.ni),select:not(.ii):not(.ni),textarea{font-size:16px!important;}}
+.ins label{min-width:0;font-size:11px;}
+.ins.ins input,.ins.ins select{font-size:clamp(10px,1.35vw,13px)!important;padding:0 2px!important;}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;}}
  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;} input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
 </style>
@@ -195,7 +197,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.14.0";
+const APP_VERSION="2.14.1";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -992,18 +994,18 @@ function FormInscription({inscrire}){
   const vide={prenom:"",nom:"",sexe:"",matricule:"",naiss:"",lieu:"",pere:"",mere:"",tel:"",red:0};
   const[f,setF]=useState(vide);const[err,setErr]=useState("");
   const maj=k=>e=>setF(p=>({...p,[k]:e.target.value}));
-  const st={display:"block",width:"100%",boxSizing:"border-box",padding:"0 6px",height:32,border:"1px solid #bbb",borderRadius:5,fontSize:13,marginTop:2};
+  const st={display:"block",width:"100%",boxSizing:"border-box",padding:"0 6px",height:32,minWidth:0,border:"1px solid #bbb",borderRadius:5,marginTop:2};
   const champ=(k,l,type="text")=><label key={k}>{l}<input style={st} type={type} value={f[k]} onChange={maj(k)}/></label>;
   const valider=()=>{if(!f.prenom.trim()||!f.nom.trim()||!f.sexe)return setErr("Indiquez au moins le prénom, le nom et le sexe.");
     if(inscrire({...f,prenom:f.prenom.trim(),nom:f.nom.trim(),matricule:f.matricule.trim(),red:Number(f.red)})){setF(vide);setErr("");}};
   return(<div style={{border:"1px solid #ccc",borderRadius:8,padding:12,marginBottom:12}}>
     <b style={{fontSize:13}}>Inscrire un élève</b>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6,marginTop:8,fontSize:11,whiteSpace:"nowrap",alignItems:"end",overflowX:"auto",paddingBottom:4}}>
+    <div style={{overflowX:"auto",paddingBottom:4}}><div className="ins" style={{display:"grid",gridTemplateColumns:"minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.6fr)",gap:4,marginTop:8,minWidth:700,whiteSpace:"nowrap",alignItems:"end"}}>
       {champ("prenom","Prénoms *")}{champ("nom","Nom *")}
       <label>Sexe *<select style={st} value={f.sexe} onChange={maj("sexe")}><option value="">Choisir</option><option value="M">Garçon</option><option value="F">Fille</option></select></label>
-      {champ("matricule","Matricule")}{champ("naiss","Date de naissance","date")}{champ("lieu","Lieu de naissance")}{champ("pere","Père")}{champ("mere","Mère")}{champ("tel","Téléphone","tel")}
-      <label title="Redoublements">Redoubl.<select style={st} value={f.red} onChange={maj("red")}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
-    </div>
+      {champ("matricule","Matricule")}{champ("naiss","Né(e) le","date")}{champ("lieu","Lieu")}{champ("pere","Père")}{champ("mere","Mère")}{champ("tel","Tél.","tel")}
+      <label title="Redoublements">Red.<select style={st} value={f.red} onChange={maj("red")}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
+    </div></div>
     {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:6}}>{err}</div>}
     <button className="ab" onClick={valider} style={{background:"#2d6a4f",color:"#fff",marginTop:10}}>Inscrire l'élève</button>
   </div>);
