@@ -197,7 +197,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.17.0";
+const APP_VERSION="2.18.1";
 const APP_BUILD="23/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -1005,7 +1005,84 @@ function uniformiser(e){
   if(typeof r.tel==="string"){const t=r.tel.replace(/[\s.\-]/g,"");r.tel=/^\+?\d+$/.test(t)?t:r.tel.trim();}
   return r;
 }
-function FormInscription({inscrire}){
+// ═══ DICTÉE VOCALE : inscription guidée, un champ à la fois ═══
+const NOMS_GN="Bah Baldé Barry Diallo Sow Sylla Camara Condé Keïta Kouyaté Kourouma Kaba Cissé Conté Soumah Bangoura Touré Traoré Doumbouya Fofana Sacko Savané Diakité Sidibé Sangaré Guilavogui Haba Lamah Loua Beavogui Kamano Millimouno Tolno Leno Yansané Dramé Kanté Mansaré Magassouba Nabé Oularé Koïvogui Diakhaby Soumaoro";
+const PRENOMS_GN="Mamadou Alpha Amadou Oumar Ousmane Ibrahima Abdoulaye Mouctar Boubacar Souleymane Sékou Mohamed Moussa Aliou Thierno Saliou Saïdou Lamine Fodé Elhadj Fatoumata Aïssatou Mariama Kadiatou Hawa Aminata Djenabou Oumou Ramatoulaye Binta Mamadama Hadja Diaraye Salématou Adama Fanta Mabinty Nènè Kadidiatou Noumou M'Balia N'Famoussa Facinet Sory";
+const sansAccent=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]/g,"");
+const ecart1=(a,b)=>{if(a===b||Math.abs(a.length-b.length)>1||a.length<3)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;const s=a.length>b.length?1:0,t=b.length>a.length?1:0;return a.slice(i+(s||(!t?1:0)))===b.slice(i+(t||(!s?1:0)));};
+const enMois=["janvier","fevrier","mars","avril","mai","juin","juillet","aout","septembre","octobre","novembre","decembre"];
+// Texte entendu -> valeur du champ ; "" = non compris
+function lireDit(k,t){
+  t=String(t||"").trim().replace(/[.!?]+$/,"");
+  const bas=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if(k==="sexe")return /garcon|masculin|^m$/.test(bas)?"M":/fille|feminin|^f$/.test(bas)?"F":"";
+  if(k==="red"){const m={zero:0,aucun:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6};const n=bas in m?m[bas]:/^[0-6]$/.test(bas)?Number(bas):"";return n===""?"":String(n);}
+  if(k==="tel"){const n=t.replace(/[^\d+]/g,"");return n.length>=8?n:"";}
+  if(k==="matricule"){const v=bas.replace(/tiret/g,"-").replace(/slash|barre/g,"/").replace(/\s+/g,"").toUpperCase();return /\d/.test(v)?v:"";}
+  if(k==="naiss"){
+    let m=bas.match(/(\d{1,2})(?:er)?[\s\/.-]+(\d{1,2}|[a-z]+)[\s\/.-]+(\d{4})/)||bas.replace(/premier/,"1").match(/(\d{1,2})(?:er)?\s+([a-z]+)\s+(\d{4})/);
+    if(!m)return"";const j=+m[1],mo=/^\d+$/.test(m[2])?+m[2]:enMois.indexOf(m[2])+1,a=+m[3],d=new Date(a,mo-1,j);
+    if(!mo||d.getDate()!==j||d.getMonth()!==mo-1||d>new Date())return"";
+    return`${a}-${String(mo).padStart(2,"0")}-${String(j).padStart(2,"0")}`;}
+  const mots=t.split(/\s+/);const v=mots.length>1&&mots.every(x=>x.length===1)?mots.join(""):t; // nom épelé lettre par lettre
+  return k==="nom"?majNom(v):majPre(v);
+}
+// Propositions pour un nom : l'orthographe déjà connue passe en premier
+function proposer(k,entendus,connus){
+  const base=k==="nom"?NOMS_GN.split(" ").concat(connus.map(e=>e.nom)):k==="lieu"?connus.map(e=>e.lieu):PRENOMS_GN.split(" ").concat(connus.map(e=>e.prenom));
+  if(!["nom","prenom","pere","mere","lieu"].includes(k))return[...new Set(entendus.map(t=>lireDit(k,t)).filter(x=>x))].slice(0,1);
+  if(k==="pere"||k==="mere")base.push(...NOMS_GN.split(" "),...connus.map(e=>e.nom));
+  const dico=new Map();base.join(" ").split(/\s+/).filter(x=>x).forEach(m=>{if(!dico.has(sansAccent(m)))dico.set(sansAccent(m),m);});
+  const lus=entendus.map(t=>lireDit(k,t)).filter(x=>x);
+  // Sons souvent mal écrits par la dictée
+  if(k==="nom"||k==="pere"||k==="mere"){dico.set("ba","Bah");dico.set("bas","Bah");dico.set("so","Sow");dico.set("saut","Sow");}
+  const ecrire=v=>lireDit(k,v.split(" ").map(m=>dico.get(sansAccent(m))||m).join(" "));
+  const connu=v=>v.split(" ").every(m=>dico.has(sansAccent(m)));
+  const l=[...lus.filter(connu),...lus].map(ecrire);
+  lus.slice(0,1).forEach(v=>{const p=v.split(" ");p.forEach((m,i)=>dico.forEach((mot,c)=>{if(ecart1(sansAccent(m),c))l.push(lireDit(k,p.map((x,j)=>j===i?mot:x).join(" ")));}));});
+  // Autres écritures du même son : proposées en 2e choix, sans remplacer ce qui a été entendu
+  const VAR={bari:"Barry",barrie:"Barry",dumbuya:"Doumbouya",alfa:"Alpha",moktar:"Mouctar",aichatou:"Aïssatou",secou:"Sékou"};
+  lus.slice(0,1).forEach(v=>{const tout=sansAccent(v),autre=VAR[tout]||(v.includes(" ")&&dico.get(tout));if(autre)l.splice(1,0,lireDit(k,autre));});
+  return[...new Set(l)].slice(0,5);
+}
+const ETAPES=[["matricule","le matricule"],["prenom","les prénoms"],["nom","le nom"],["sexe","garçon ou fille"],["naiss","la date de naissance (ex. 5 mars 2015)"],["lieu","le lieu de naissance"],["pere","le nom du père"],["mere","le nom de la mère"],["tel","le téléphone"],["red","le nombre de redoublements"]];
+function Dictee({setF,connus}){
+  const[i,setI]=useState(-1),[ecoute,setEcoute]=useState(false),[choix,setChoix]=useState([]),[msg,setMsg]=useState("");
+  const rec=useRef(null);
+  const couper=()=>{const r=rec.current;rec.current=null;if(r){r.onresult=r.onerror=r.onend=null;r.abort();}setEcoute(false);};
+  useEffect(()=>couper,[]);
+  const poser=(k,v)=>setF(p=>({...p,[k]:v}));
+  const ecouter=n=>{
+    couper();setChoix([]);setMsg("");setI(n);
+    const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!R)return setMsg("Ce navigateur ne permet pas la dictée. Ouvrez l'application dans Google Chrome.");
+    const k=ETAPES[n][0],r=new R();r.lang="fr-FR";r.maxAlternatives=5;r.interimResults=false;r.continuous=false;
+    let recu=false;
+    r.onresult=ev=>{recu=true;const l=proposer(k,Array.from(ev.results[0],a=>a.transcript),connus);
+      if(!l.length)return setMsg(`« ${ev.results[0][0].transcript} » : non compris, répétez.`);setChoix(l);poser(k,l[0]);};
+    r.onerror=ev=>{recu=true;setMsg(ev.error==="not-allowed"?"Micro refusé : autorisez le micro pour ce site.":ev.error==="network"?"La dictée a besoin d'internet.":ev.error==="no-speech"?"Rien entendu, répétez.":"Dictée interrompue ("+ev.error+").");};
+    r.onend=()=>{setEcoute(false);if(!recu)setMsg("Rien entendu, répétez.");};
+    rec.current=r;
+    try{r.start();setEcoute(true);}catch(e){setMsg("Le micro n'a pas démarré, réessayez.");}
+  };
+  const finir=()=>{couper();setI(-1);setChoix([]);setMsg("");};
+  const suivant=()=>i+1<ETAPES.length?ecouter(i+1):finir();
+  const b={background:"#eee",color:"#111"},vert={background:"#2d6a4f",color:"#fff"};
+  const texte=v=>ETAPES[i][0]==="sexe"?(v==="M"?"Garçon":"Fille"):ETAPES[i][0]==="naiss"?v.split("-").reverse().join("/"):v;
+  if(i<0)return<button type="button" className="ab" style={{...vert,marginTop:10,marginLeft:6}} onClick={()=>ecouter(0)}>🎤 Dicter</button>;
+  return(<div role="group" aria-label="Dictée vocale" style={{border:"2px solid #2d6a4f",borderRadius:8,padding:10,marginTop:10}}>
+    <div aria-live="polite"><b>{ecoute?"🔴 Parlez : ":"Champ : "}{ETAPES[i][1]}</b> ({i+1}/{ETAPES.length})</div>
+    {msg&&<div role="alert" style={{color:"#c05a00",marginTop:4}}>{msg}</div>}
+    {choix.length>0&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:8}}>{choix.map((v,j)=><button type="button" key={v} className="ab" style={j===0?{outline:"2px solid #2d6a4f"}:b} onClick={()=>{poser(ETAPES[i][0],v);setChoix([v,...choix.filter(x=>x!==v)]);}}>{texte(v)}</button>)}</div>}
+    <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:8}}>
+      <button type="button" className="ab" style={vert} onClick={suivant}>{choix.length?"✓ Correct, suivant":"Passer"}</button>
+      <button type="button" className="ab" style={b} onClick={()=>ecouter(i)}>🎤 Répéter</button>
+      {i>0&&<button type="button" className="ab" style={b} onClick={()=>ecouter(i-1)}>Retour</button>}
+      <button type="button" className="ab" style={b} onClick={finir}>Terminer</button>
+    </div>
+  </div>);
+}
+function FormInscription({inscrire,connus}){
   const vide={prenom:"",nom:"",sexe:"",matricule:"",naiss:"",lieu:"",pere:"",mere:"",tel:"",red:0};
   const[f,setF]=useState(vide);const[err,setErr]=useState("");
   const maj=k=>e=>{const v=k==="prenom"?casse(e.target,majPre):k==="nom"?casse(e.target,majNom):e.target.value;setF(p=>({...p,[k]:v}));};
@@ -1023,6 +1100,7 @@ function FormInscription({inscrire}){
     </div></div>
     {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:6}}>{err}</div>}
     <button className="ab" onClick={valider} style={{background:"#2d6a4f",color:"#fff",marginTop:10}}>Inscrire l'élève</button>
+    <Dictee setF={setF} connus={connus}/>
   </div>);
 }
 function ListeTab({etatSync,imp,header,eleves,isAdmin,uEl,inscrire,rmEl,addMany}){
@@ -1031,7 +1109,7 @@ function ListeTab({etatSync,imp,header,eleves,isAdmin,uEl,inscrire,rmEl,addMany}
     <OHdr header={header} titre="LISTE NOMINATIVE"/>
     <p style={{fontSize:11}}>{etatSync==="online"?"Toutes les informations sont synchronisées en ligne.":etatSync==="error"?"⚠️ Synchronisation impossible pour le moment : les changements restent sur cet appareil.":"Synchronisation en cours…"}</p>
     <p style={{fontSize:13,fontWeight:700}}>Effectif : {eleves.length} (garçons : {eleves.filter(e=>e.sexe!=="F").length}, filles : {eleves.filter(e=>e.sexe==="F").length}). Fiches sans date de naissance : {eleves.filter(e=>!e.naiss).length}.</p>
-    <FormInscription inscrire={inscrire}/>
+    <FormInscription inscrire={inscrire} connus={eleves}/>
     {(()=>{const n=eleves.filter(e=>e.prenom&&e.nom).map(e=>[mots(e.prenom+" "+e.nom),`${e.prenom} ${e.nom}`]);const d=[...new Set(n.filter(([k],i)=>n.findIndex(x=>x[0]===k)!==i).map(x=>x[1]))];return d.length>0&&<div role="alert" style={{color:"#c05a00",fontWeight:700,fontSize:12,marginBottom:8}}>Noms en double à vérifier : {d.join(", ")}</div>;})()}
     {(()=>{const d=eleves.filter(e=>e.matricule&&chercheMat(e.matricule,e.id));return d.length>0&&<div role="alert" style={{color:"#b3261e",fontWeight:700,fontSize:12,marginBottom:8}}>Matricules en double à corriger : {d.map(e=>`${e.matricule} (${e.prenom} ${e.nom})`).join(", ")}</div>;})()}
     {imp}
