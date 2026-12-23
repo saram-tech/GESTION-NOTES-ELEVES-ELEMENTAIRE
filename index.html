@@ -195,7 +195,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.13.0";
+const APP_VERSION="2.14.0";
 const APP_BUILD="22/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -1429,7 +1429,7 @@ function App(){
     const activite=()=>{if(trop())verrouiller();else noter();};
     const controle=()=>{if(trop())verrouiller();};
     if(!sessionStorage.getItem("gn_act"))noter();else controle();
-    const ev=["pointerdown","pointermove","keydown","wheel","touchstart","scroll"];
+    const ev=["pointerdown","keydown","wheel","touchstart","touchmove"];
     ev.forEach(e=>window.addEventListener(e,activite,{capture:true,passive:true}));
     document.addEventListener("visibilitychange",controle);
     const iv=setInterval(controle,15000);
@@ -1534,7 +1534,13 @@ function App(){
   const isA=session?.role==="admin";
   const notify=(msg,color="#2d6a4f")=>{setNotif({msg,color});setTimeout(()=>setNotif(null),3500);};
   const setACl=setAClR;
-  const setATri=setATriR;
+  // À chaque ouverture : choix de la classe ; trimestre mémorisé par classe sur cet appareil
+  const[accueil,setAccueil]=useState("classe");
+  const lireTri=()=>{try{return JSON.parse(localStorage.getItem("gn_tri"))||{};}catch{return{};}};
+  const setATri=t=>{setATriR(t);try{localStorage.setItem("gn_tri",JSON.stringify({...lireTri(),[aCl]:t}));}catch{}};
+  const ouvrirClasse=c=>{setAClR(c);const t=lireTri()[c];if(t){setATriR(t);setAccueil(null);}else setAccueil("tri");};
+  useEffect(()=>{if(!session)setAccueil("classe");},[session]);
+  useEffect(()=>{if(accueil==="classe")return;const t=lireTri()[aCl];if(t){setATriR(t);setAccueil(null);}else setAccueil("tri");},[aCl]);
   const setATab=setATabR;
 
   const cd=appState.classesData[aCl]||mCl(aCl);
@@ -1619,6 +1625,11 @@ function App(){
 
     {showPD&&<PDlg isAdmin={isA} onClose={()=>setShowPD(false)} rI={rI} rAI={rAI} mat={matieres} header={header} sigs={sigs} tri={aTri} classes={appState.classesData} eleves={eI}/>}
     {showCP&&<CPwdDlg credentials={creds} setCredentials={setCreds} session={session} onClose={()=>setShowCP(false)} notify={notify}/>}
+    {accueil&&<div className="mb" style={{zIndex:9000}}><div className="mo" role="dialog" aria-label="Ouverture"><b>{accueil==="classe"?"Choisissez la classe":`${aCl} : choisissez le trimestre`}</b>
+      <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
+        {accueil==="classe"?appState.availableClasses.map(c=><button key={c} className="ab" style={{background:"#1a3a2a",color:"#fff",padding:12}} onClick={()=>ouvrirClasse(c)}>{c}</button>)
+          :TR.map(t=><button key={t} className="ab" style={{background:"#1a3a2a",color:"#fff",padding:12}} onClick={()=>{setATri(t);setAccueil(null);}}>{t} Trimestre</button>)}
+      </div></div></div>}
     {showRC&&<SupProtege titre="Réinitialiser la classe ?" cible={`Classe ${aCl} : ${eleves.filter(e=>e.nom||e.prenom).length} élève(s)`} detail="Tous les élèves et toutes les notes de cette classe seront effacés." action="Réinitialiser" mdp={creds.admin.password} onOk={()=>{setAppState(s=>({...s,corbeille:jeter(s,aCl,"réinitialisée"),classesData:{...s.classesData,[aCl]:mCl(aCl)}}));setShowRC(false);notify("🔄 Classe réinitialisée.","#c05a00");}} onCancel={()=>setShowRC(false)}/>}
     {supEl&&<SupProtege titre={`Supprimer définitivement ${supEl.ids.length} élève(s) ?`} cible={<div style={{maxHeight:180,overflowY:"auto"}}><div style={{fontSize:12,marginBottom:4}}>Classe {supEl.classe}</div>{supEl.noms.map((n,i)=><div key={supEl.ids[i]}>{n}</div>)}</div>} detail="Les fiches de ces élèves et leurs notes seront supprimées." mdp={creds.admin.password} onOk={supprimerEl} onCancel={()=>setSupEl(null)}/>}
     {showCM&&<ClsDlg mdp={creds.admin.password} availableClasses={appState.availableClasses} onAdd={addCl} onDelete={delCl} corbeille={appState.corbeille} onRestore={restCl} onClose={()=>setShowCM(false)}/>}
