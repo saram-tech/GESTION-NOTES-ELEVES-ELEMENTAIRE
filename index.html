@@ -197,7 +197,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.15.0";
+const APP_VERSION="2.16.1";
 const APP_BUILD="23/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -311,10 +311,12 @@ const thM=t=>`<th class="mat">${esc(abr(t))}</th>`;
 
 // ═══ DÉPLACEMENT ENTRE CELLULES (clavier physique, clavier tactile, pavé de flèches) ═══
 const CHAMPS='input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=hidden]):not([disabled]):not([readonly]),select:not([disabled])';
-const estChamp=el=>!!(el&&el.matches&&el.matches(CHAMPS)&&el.closest("tbody td"));
+const estChamp=el=>!!(el&&el.matches&&el.matches(CHAMPS)&&el.closest("tbody td,.ins"));
 const tactile=()=>window.matchMedia("(pointer: coarse)").matches||window.innerWidth<=700;
 function voisin(el,dir){
-  const tb=el.closest("table");
+  const tb=el.closest("table,.ins");
+  if(tb.classList.contains("ins")){ // formulaire d'inscription : une seule ligne
+    const l=Array.from(tb.querySelectorAll(CHAMPS));return dir==="prev"||dir==="next"?l[l.indexOf(el)+(dir==="next"?1:-1)]:undefined;}
   const g=Array.from(tb.tBodies).flatMap(b=>Array.from(b.rows)).map(r=>Array.from(r.querySelectorAll(CHAMPS))).filter(r=>r.length);
   if(dir==="prev"||dir==="next"){const l=g.flat();return l[l.indexOf(el)+(dir==="next"?1:-1)];}
   const r=g.findIndex(x=>x.includes(el)),ligne=g[r+(dir==="down"?1:-1)];
@@ -348,11 +350,19 @@ function startGrille(){
     const el=e.target,k=e.key;
     if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||!estChamp(el))return;
     const date=el.type==="date",liste=el.tagName==="SELECT";
-    if(k==="Enter"){e.preventDefault();aller(el,e.shiftKey?"up":"down");return;}
+    // RÔLES : Tab / Maj+Tab = champ suivant / précédent, sans jamais sortir du tableau ou du formulaire.
+    // Flèches = se déplacer entre les champs. Entrée = ligne suivante (tableau) ou champ suivant (inscription).
+    const ins=el.closest(".ins");
+    if(k==="Enter"){e.preventDefault();
+      if(!ins){aller(el,e.shiftKey?"up":"down");return;}
+      if(aller(el,e.shiftKey?"prev":"next")||e.shiftKey||e.repeat)return;
+      ins.parentElement.parentElement.querySelector("button.ab").click(); // dernier champ : inscrire
+      setTimeout(()=>{const p=ins.querySelector(CHAMPS);p&&p.focus();},0);return;}
     if(date)return; // les champs date gardent Tab et les flèches pour jour / mois / année
-    if(k==="Tab"){if(aller(el,e.shiftKey?"prev":"next"))e.preventDefault();return;}
+    if(k==="Tab"){e.preventDefault();if(!aller(el,e.shiftKey?"prev":"next")){el.blur();el.focus();}return;} // au bout : valider et rester
     if(k==="F2"&&!liste){el.setSelectionRange(el.value.length,el.value.length);return;}
     if(e.shiftKey)return;
+    if(ins&&liste&&(k==="ArrowUp"||k==="ArrowDown"))return; // inscription : haut / bas choisissent dans la liste
     if(k==="ArrowUp"||k==="ArrowDown"){e.preventDefault();aller(el,k==="ArrowUp"?"up":"down");return;}
     if(k!=="ArrowLeft"&&k!=="ArrowRight")return;
     if(!liste){ // dans un texte, la flèche déplace d'abord le curseur, puis change de cellule au bord
@@ -1000,10 +1010,10 @@ function FormInscription({inscrire}){
     if(inscrire({...f,prenom:f.prenom.trim(),nom:f.nom.trim(),matricule:f.matricule.trim(),red:Number(f.red)})){setF(vide);setErr("");}};
   return(<div style={{border:"1px solid #ccc",borderRadius:8,padding:12,marginBottom:12}}>
     <b style={{fontSize:13}}>Inscrire un élève</b>
-    <div style={{overflowX:"auto",paddingBottom:4}}><div className="ins" style={{display:"grid",gridTemplateColumns:"minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.6fr)",gap:4,marginTop:8,minWidth:700,whiteSpace:"nowrap",alignItems:"end"}}>
-      {champ("prenom","Prénoms *")}{champ("nom","Nom *")}
+    <div style={{overflowX:"auto",paddingBottom:4}}><div className="ins" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.6fr)",gap:4,marginTop:8,minWidth:700,whiteSpace:"nowrap",alignItems:"end"}}>
+      {champ("matricule","Matricule")}{champ("prenom","Prénoms *")}{champ("nom","Nom *")}
       <label>Sexe *<select style={st} value={f.sexe} onChange={maj("sexe")}><option value="">Choisir</option><option value="M">Garçon</option><option value="F">Fille</option></select></label>
-      {champ("matricule","Matricule")}{champ("naiss","Né(e) le","date")}{champ("lieu","Lieu")}{champ("pere","Père")}{champ("mere","Mère")}{champ("tel","Tél.","tel")}
+      {champ("naiss","Né(e) le","date")}{champ("lieu","Lieu")}{champ("pere","Père")}{champ("mere","Mère")}{champ("tel","Tél.","tel")}
       <label title="Redoublements">Red.<select style={st} value={f.red} onChange={maj("red")}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
     </div></div>
     {err&&<div role="alert" style={{color:"#c00",fontSize:12,marginTop:6}}>{err}</div>}
