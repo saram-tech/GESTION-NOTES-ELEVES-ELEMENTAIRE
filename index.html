@@ -197,7 +197,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.25.0";
+const APP_VERSION="2.25.1";
 const APP_BUILD="24/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -505,7 +505,7 @@ function ajuster(o){
   }
 }
 function pageImp(html,land){
-  const css=`${BPS}html,body{margin:0;padding:0;}body{padding:0 8mm;box-sizing:border-box;font-family:${POLICES[PRN.f]};}body *{font-family:${POLICES[PRN.f]}!important;}.serre th,.serre td{padding:2px 1px;}.dense th,.dense td{height:auto!important;padding-top:1px;padding-bottom:1px;line-height:1.1;}.dense div{margin-top:2px!important;margin-bottom:2px!important;}.nw tbody td{white-space:nowrap;}.nw th,.nw td{padding-left:1px!important;padding-right:1px!important;}.cadre{width:100%;}.cadre>thead>tr>td,.cadre>tbody>tr>td,.cadre>tfoot>tr>td{border:none!important;padding:0!important;height:auto;}.cadre>thead>tr>td,.cadre>tfoot>tr>td{height:8mm!important;}`;
+  const css=`${BPS}html,body{margin:0;padding:0;}body{padding:0 8mm;box-sizing:border-box;font-family:${POLICES[PRN.f]};}body *{font-family:${POLICES[PRN.f]}!important;}.serre th,.serre td{padding:2px 1px;}.dense th,.dense td{height:auto!important;padding-top:1px;padding-bottom:1px;line-height:1.1;}.dense div{margin-top:2px!important;margin-bottom:2px!important;}.nw tbody td{white-space:nowrap;}.nw th,.nw td{padding-left:1px!important;padding-right:1px!important;}.cadre{width:100%;}.cadre table tr,.cadre table tr:not(.lg)>td{background:transparent!important;}.cadre table tr:not(.lg)>td:not([style*="border"]),.cadre table tr>th:not([style*="border"]){border:1px solid #000!important;}.cadre table tr.sep>td:not([style*="border"]){border-top:3px solid #000!important;}.cadre>thead>tr>td,.cadre>tbody>tr>td,.cadre>tfoot>tr>td{border:none!important;padding:0!important;height:auto;}.cadre>thead>tr>td,.cadre>tfoot>tr>td{height:8mm!important;}`;
   // margin:0 retire l'adresse, la date et les numéros ajoutés par le navigateur ; les marges sont dans .cadre
   return`<!DOCTYPE html><html><head><meta charset="utf-8"><title> </title><style id="page">@page{size:A4 ${land?"landscape":"portrait"};margin:0}</style><style>${css}</style></head><body><table class="cadre"><thead><tr><td></td></tr></thead><tbody><tr><td>${html}</td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table><script>window.onload=function(){(${ajuster.toString()})(${JSON.stringify({pt:PRN.t,land})});setTimeout(function(){window.print()},300);};<\/script></body></html>`;
 }
