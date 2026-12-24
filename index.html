@@ -197,7 +197,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.18.2";
+const APP_VERSION="2.19.0";
 const APP_BUILD="24/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -317,7 +317,10 @@ function voisin(el,dir){
   const tb=el.closest("table,.ins");
   if(tb.classList.contains("ins")){ // formulaire d'inscription : une seule ligne
     const l=Array.from(tb.querySelectorAll(CHAMPS));return dir==="prev"||dir==="next"?l[l.indexOf(el)+(dir==="next"?1:-1)]:undefined;}
-  const g=Array.from(tb.tBodies).flatMap(b=>Array.from(b.rows)).map(r=>Array.from(r.querySelectorAll(CHAMPS))).filter(r=>r.length);
+  // Depuis une case de note : uniquement les notes, élève après élève (la ligne vide est ignorée)
+  const note=el.classList.contains("ni");
+  const eleve=r=>{const n=r.querySelectorAll('input[data-col="0"]:not(.ni),input[data-col="1"]:not(.ni)');return !n.length||r.contains(el)||Array.from(n).some(x=>x.value.trim());};
+  const g=Array.from(tb.tBodies).flatMap(b=>Array.from(b.rows)).filter(r=>!note||eleve(r)).map(r=>Array.from(r.querySelectorAll(CHAMPS)).filter(x=>!note||x.classList.contains("ni"))).filter(r=>r.length);
   if(dir==="prev"||dir==="next"){const l=g.flat();return l[l.indexOf(el)+(dir==="next"?1:-1)];}
   const r=g.findIndex(x=>x.includes(el)),ligne=g[r+(dir==="down"?1:-1)];
   if(!ligne)return;
