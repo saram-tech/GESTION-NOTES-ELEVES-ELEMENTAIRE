@@ -1,2 +1,1 @@
-# GESTION-NOTES-ELEVES-ELEMENTAIRE
-Gestion de notes des évaluations des élèves à l'Ecolé Elémentaire 
+Saram École GN : gestion des notes, des élèves et des documents à l'école primaire en Guinée, même hors connexion.
