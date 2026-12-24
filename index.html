@@ -197,7 +197,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.25.2";
+const APP_VERSION="2.26.0";
 const APP_BUILD="24/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -496,18 +496,25 @@ function ajuster(o){
   if(haut>page&&haut<page*1.35){d.body.classList.add("dense");haut=z.getBoundingClientRect().height;
     if(haut>page&&o.pt>12){taille(12);haut=z.getBoundingClientRect().height;}}
 }
+// Nom réel de la fiche en cours : sert au fichier téléchargé et au PDF (le navigateur reprend le titre)
+let NOM_FICHE="";
+const NOMS_FICHES={saisie:"Fiche de saisie des notes",resultats:"Résultats trimestriels",annuelle:"Résultats de fin d'année",notesmat:"Moyennes annuelles par matière",matieres:"Moyennes par matière",registre:"Registre d'appel",liste:"Liste nominative",ages:"Tableau des âges et de scolarités",cahier:"Cahier des compositions",synth:"Synthèse du trimestre",synthann:"Synthèse de fin d'année"};
+function nomFiche(type,tri,classe,annee,vierge){
+  return[NOMS_FICHES[type]||"Fiche",["saisie","resultats","synth"].includes(type)&&`${tri} trimestre`,classe,String(annee||"").replace(/\s*-\s*/g,"-"),vierge&&"vierge"].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]+/g,"-");
+}
 function pageImp(html,land){
   const css=`${BPS}html,body{margin:0;padding:0;}body{padding:0 8mm;box-sizing:border-box;font-family:${POLICES[PRN.f]};}body *{font-family:${POLICES[PRN.f]}!important;}.serre th,.serre td{padding:2px 1px;}.cadre.dense table tr>td,.dense .cadre table tr>td{height:1.2em!important;padding-top:1px!important;padding-bottom:1px!important;line-height:1.1;}.dense div{margin-top:2px!important;margin-bottom:2px!important;}.nw tbody td{white-space:nowrap;}.nw th,.nw td{padding-left:1px!important;padding-right:1px!important;}.cadre{width:100%;}.cadre table tr:not(.lg)>td:not([style*="border"]){height:1.3em!important;line-height:1.15;padding-top:.12em!important;padding-bottom:.12em!important;}.cadre table tr,.cadre table tr:not(.lg)>td{background:transparent!important;}.cadre table tr:not(.lg)>td:not([style*="border"]),.cadre table tr>th:not([style*="border"]){border:1px solid #000!important;}.cadre table tr.sep>td:not([style*="border"]){border-top:3px solid #000!important;}.cadre>thead>tr>td,.cadre>tbody>tr>td,.cadre>tfoot>tr>td{border:none!important;padding:0!important;height:auto;}.cadre>thead>tr>td,.cadre>tfoot>tr>td{height:8mm!important;}`;
   // margin:0 retire l'adresse, la date et les numéros ajoutés par le navigateur ; les marges sont dans .cadre
-  return`<!DOCTYPE html><html><head><meta charset="utf-8"><title> </title><style id="page">@page{size:A4 ${land?"landscape":"portrait"};margin:0}</style><style>${css}</style></head><body><table class="cadre"><thead><tr><td></td></tr></thead><tbody><tr><td>${html}</td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table><script>window.onload=function(){(${ajuster.toString()})(${JSON.stringify({pt:PRN.t,land})});setTimeout(function(){window.print()},300);};<\/script></body></html>`;
+  return`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(NOM_FICHE)||" "}</title><style id="page">@page{size:A4 ${land?"landscape":"portrait"};margin:0}</style><style>${css}</style></head><body><table class="cadre"><thead><tr><td></td></tr></thead><tbody><tr><td>${html}</td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table><script>window.onload=function(){(${ajuster.toString()})(${JSON.stringify({pt:PRN.t,land})});setTimeout(function(){window.print()},300);};<\/script></body></html>`;
 }
 function oPW(html,land=false){
   if(SORTIE){SORTIE.push({html,land});return;}
   const w=window.open("","_blank","width=1000,height=750");
   if(w&&!w.closed){w.document.write(pageImp(html,land));w.document.close();w.focus();return;}
   const f=document.createElement("iframe");f.style.cssText="position:fixed;top:0;left:0;width:100%;height:100%;border:none;z-index:9999;background:white;";document.body.appendChild(f);
+  const titre=document.title;document.title=NOM_FICHE||titre;
   f.contentDocument.write(pageImp(html,land));f.contentDocument.close();
-  const c=document.createElement("button");c.textContent="✕";c.setAttribute("aria-label","Fermer l'aperçu");c.style.cssText="position:fixed;top:8px;right:8px;background:#c00;color:#fff;border:none;border-radius:5px;padding:6px 14px;z-index:10000;cursor:pointer;";c.onclick=()=>{f.remove();c.remove();};document.body.appendChild(c);
+  const c=document.createElement("button");c.textContent="✕";c.setAttribute("aria-label","Fermer l'aperçu");c.style.cssText="position:fixed;top:8px;right:8px;background:#c00;color:#fff;border:none;border-radius:5px;padding:6px 14px;z-index:10000;cursor:pointer;";c.onclick=()=>{f.remove();c.remove();document.title=titre;};document.body.appendChild(c);
 }
 function sauver(blob,nom){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=nom;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 // Vrai classeur Excel : une feuille par document, tableaux quadrillés, ajusté à la largeur de la page
@@ -545,7 +552,6 @@ async function xlsx(pages,nom){
   sauver(new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),nom+".xlsx");
 }
 function dl(pages,fmtF,nom){
-  nom=nom.replace(/[^\wÀ-ÿ-]+/g,"_");
   if(fmtF==="doc")pages=pages.map(p=>p.html.includes('class="mat"')?{...p,html:p.html.replace(/font-size:8pt/g,"font-size:7pt")}:p);
   if(fmtF!=="xls")pages=pages.map(p=>({...p,html:p.html.replace(/font-size:([\d.]+)pt/g,(m,v)=>`font-size:${Math.max(Number(v),PRN.t)}pt`)}));
   if(fmtF==="xls"){xlsx(pages,nom).catch(e=>alert("Export Excel impossible : "+e.message));return;}
@@ -579,10 +585,10 @@ function pSaisie({header,sigs,ranked,mat,tri,opts={}}){
   oPW(`${bHdr(header)}${bTit(`RÉSULTATS DES ÉVALUATIONS DU ${tri.toUpperCase()} TRIMESTRE`,header.annee)}<table><thead><tr>${hC}</tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,true);
 }
 function pResultats({header,sigs,ranked,mat,tri,opts={}}){
-  const{nb=ranked.length,interl=false,vierge=false}=opts;let rows="";
-  if(!vierge){ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"bold":"normal";const m=e.c[tri]?.moy;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;const pM=i>0?ranked[i-1].c[tri]?.moy:null;const sep=i>0&&isAd(pM)&&!isAd(m)&&m!==null;rows+=`<tr class="${sep?"sep":""}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td><td style="text-align:center">${esc(e.matricule)}</td><td style="font-weight:${fw}">${cap(e.prenom)}</td><td style="font-weight:${fw}">${e.nom.toUpperCase()}</td><td style="text-align:center">${m!==null&&e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td><td style="text-align:center;font-weight:700">${m!==null?fmt(m):""}</td><td style="font-size:9pt">${gObs(m).replace(/ /g,"\u00a0")}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="8"></td></tr>`;});rows+=vides(Math.min(nb,ranked.length),nb,8,interl);}else rows=vides(0,nb,8,interl);
+  const{nb=ranked.length,interl=false,vierge=false}=opts;const avecMat=tri===TR[2]||opts.avecMat!==false,nc=avecMat?8:7;let rows="";
+  if(!vierge){ranked.slice(0,nb).forEach((e,i)=>{const fw=e.sexe==="F"?"bold":"normal";const m=e.c[tri]?.moy;const rl=e.rang===""?"":e.exAequo?`${e.rang}(ex)`:e.rang;const pM=i>0?ranked[i-1].c[tri]?.moy:null;const sep=i>0&&isAd(pM)&&!isAd(m)&&m!==null;rows+=`<tr class="${sep?"sep":""}"><td style="text-align:center">${i+1}</td><td style="text-align:center;font-weight:700">${rl}</td>${avecMat?`<td style="text-align:center">${esc(e.matricule)}</td>`:""}<td style="font-weight:${fw}">${cap(e.prenom)}</td><td style="font-weight:${fw}">${e.nom.toUpperCase()}</td><td style="text-align:center">${m!==null&&e.c[tri]?.total!==null?fmt(e.c[tri].total):""}</td><td style="text-align:center;font-weight:700">${m!==null?fmt(m):""}</td><td style="font-size:9pt">${gObs(m).replace(/ /g,"\u00a0")}</td></tr>`;if(interl)rows+=`<tr class="lg"><td colspan="${nc}"></td></tr>`;});rows+=vides(Math.min(nb,ranked.length),nb,nc,interl);}else rows=vides(0,nb,nc,interl);
   const st=cStat(vierge?[]:ranked.slice(0,nb),mat,tri,"trim");
-  oPW(`${bHdr(header)}${bTit(`RÉSULTATS DES ÉVALUATIONS DU ${tri.toUpperCase()} TRIMESTRE`,header.annee)}<table><thead><tr><th>N°</th><th>Rang</th><th>Matricule</th><th style="width:30%">Prénoms</th><th style="width:24%">Nom</th><th>Total des notes</th><th>Moyenne</th><th>Obs.</th></tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,false);
+  oPW(`${bHdr(header)}${bTit(`RÉSULTATS DES ÉVALUATIONS DU ${tri.toUpperCase()} TRIMESTRE`,header.annee)}<table><thead><tr><th>N°</th><th>Rang</th>${avecMat?"<th>Matricule</th>":""}<th style="width:30%">Prénoms</th><th style="width:24%">Nom</th><th>Total des notes</th><th>Moyenne</th><th>Obs.</th></tr></thead><tbody>${rows}</tbody></table>${bStat(st)}${bSig(header,sigs)}`,false);
 }
 function pAnnuelle({header,sigs,ranked,mat,opts={}}){
   const{nb=ranked.length,interl=false,vierge=false}=opts;let rows="";
@@ -693,8 +699,9 @@ function pCahier({header:h,sigs,eleves,mat,opts}){
   const v=thM;
   const tete=`<thead><tr><th>N°</th><th>MATRICULE</th><th>PRÉNOMS ET NOM</th>${v("TRIMESTRE")}${DISC.map(([x])=>v(x)).join("")}${v("TOTAL GÉNÉRAL")}${v("RANG")}<th>OBS.</th>${v("MOYENNES ANNUELLES")}</tr></thead>`;
   const pages=[];const par=PRN.t>=16?4:PRN.t>=13?5:6; // élèves par page selon la taille de police
-  for(let i=0;i<l.length;i+=par)pages.push(`<table style="font-size:8pt;text-align:center">${tete}<tbody>${l.slice(i,i+par).map((e,j)=>bloc(e,i+j)).join("")}</tbody></table>`);
-  oPW(couv(h,"CAHIER DES COMPOSITIONS")+SAUT+pages.join(SAUT)+`<div style="display:flex;justify-content:space-between;margin-top:10px"><b>Le/La Chargé(e) de Classe</b><b>Le DIRECTEUR<br>${esc(sigs.centre.nom)}</b></div>`,true);
+  for(let i=0;i<l.length;i+=par)pages.push(`<table class="${i+par===l.length?"fin":""}" style="font-size:8pt;text-align:center">${tete}<tbody>${l.slice(i,i+par).map((e,j)=>bloc(e,i+j)).join("")}</tbody></table>`);
+  // dernière page pleine : lignes un peu resserrées pour que les signatures restent sous le tableau
+  oPW('<style>.cadre table.fin tr:not(.lg)>td:not([style*="border"]){height:1.1em!important;line-height:1.05;padding-top:0!important;padding-bottom:0!important;}</style>'+couv(h,"CAHIER DES COMPOSITIONS")+SAUT+pages.join(SAUT)+`<div style="display:flex;justify-content:space-between;margin-top:14px;break-inside:avoid;page-break-inside:avoid"><b>Le/La Chargé(e) de Classe</b><b style="text-align:center">Le DIRECTEUR<br><br><br>${esc(sigs.centre.nom)}</b></div>`,true);
 }
 // ═══ TABLEAU DES ÂGES ET DE SCOLARITÉS ═══
 // Âge atteint au 31 décembre de la rentrée ; années à l'école = niveau de la classe + redoublements
@@ -1158,7 +1165,8 @@ function ListeTab({etatSync,imp,header,eleves,isAdmin,uEl,inscrire,rmEl,addMany}
       {[["naiss","Date de naissance","date"],["lieu","Lieu de naissance"],["pere","Père"],["mere","Mère"],["tel","Téléphone","tel"]].map(([f,l,t])=><td key={f} style={td}><input className="ii" data-nom={l} aria-label={l} type={t||"text"} style={{minWidth:80}} value={e[f]||""} onChange={x=>uEl(e.id,f,x.target.value)}/></td>)}<td style={td}>{mesures(header,e).age??""}</td><td style={td}><select className="ii" aria-label={"Redoublements "+e.prenom} value={e.red||0} onChange={x=>uEl(e.id,"red",Number(x.target.value))}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></td><td style={{...td,textAlign:"center"}}><button data-nom="Supprimer l'élève" aria-label={`Supprimer ${e.prenom||""} ${e.nom||""}`} onClick={()=>rmEl([e.id])} style={{background:"#c00",color:"#fff",border:"none",borderRadius:3,padding:"1px 5px",fontSize:10}}>✕</button></td></tr>;})}</tbody></table>}
   </div>);
 }
-function PDlg({isAdmin,onClose,rI,rAI,mat,header,sigs,tri,classes,eleves}){
+function ChoixMat({avecMat,setAvecMat}){return(<div role="radiogroup" aria-label="Matricule" style={{display:"flex",gap:14,flexWrap:"wrap",justifyContent:"center",margin:"8px 0",fontSize:13}}>{[[true,"Avec matricule"],[false,"Sans matricule"]].map(([v,l])=><label key={l} style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer"}}><input type="radio" checked={avecMat===v} onChange={()=>setAvecMat(v)}/>{l}</label>)}</div>);}
+function PDlg({isAdmin,onClose,rI,rAI,mat,header,sigs,tri,classes,eleves,avecMat,setAvecMat}){
   const[type,setType]=useState("saisie");
   const[pol,setPol]=useState(PRN);
   const majPol=v=>{const n={...pol,...v};PRN=n;setPol(n);try{localStorage.setItem("gn_police",JSON.stringify(n));}catch(e){}};
@@ -1169,23 +1177,25 @@ function PDlg({isAdmin,onClose,rI,rAI,mat,header,sigs,tri,classes,eleves}){
   const majJ=(j,p)=>{const n={...jr,[j]:{...jr[j],...p}};setJr(n);try{localStorage.setItem("gn_jours",JSON.stringify(n));}catch(e){}};
   const[cible,setCible]=useState(header.classe);
   const synth=type.startsWith("synth");
+  const nommer=classe=>nomFiche(type,tri,synth?"CP1 à CM2":classe,header.annee,vierge);
   const go=f=>{
     SORTIE=f?[]:null;
     const noms=synth?[header.classe]:cible==="*"?Object.keys(classes):[cible];
     const tout=[];
     try{noms.forEach(cl=>{
+      NOM_FICHE=nommer(cl);
       if(cl===header.classe)un(header,sigs,eleves,mat,rI,rAI);
       else{const c=classes[cl],el=c.eleves.filter(e=>(e.prenom||"").trim()||(e.nom||"").trim());un({...c.header,classe:cl,annee:header.annee},c.sigs,el,c.matieres,rankEl(el,c.matieres,tri),rankEl(el,c.matieres,tri,"ann"));}
       if(!f&&noms.length>1)tout.push(cl);
     });
-    if(f)dl(SORTIE,f,`${type}_${synth?"ecole":cible==="*"?"toutes_classes":cible}`);
+    if(f)dl(SORTIE,f,nommer(cible==="*"?"Toutes les classes":cible));
     }finally{SORTIE=null;}
   };
   const un=(header,sigs,eleves,mat,rI,rAI)=>{
     // Fiche vierge : ni adresse de l'école, ni lieu, ni date ; l'année scolaire reste
     const hd=vierge?{...header,ire:"",dpe:"",dsee:"",ep:"",lieu:"",vierge:true}:header;
     const sg=vierge?Object.fromEntries(Object.entries(sigs).map(([k,v])=>[k,{...v,nom:""}])):sigs;
-    const opts={nb:vierge?Math.min(150,Math.max(1,parseInt(nb,10)||1)):Math.max(1,rI.length),interl,vierge,admin:isAdmin};
+    const opts={nb:vierge?Math.min(150,Math.max(1,parseInt(nb,10)||1)):Math.max(1,rI.length),interl,vierge,admin:isAdmin,avecMat};
     if(type==="saisie")pSaisie({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
     else if(type==="resultats")pResultats({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
     else if(type==="notesmat")pNotesMat({header:hd,sigs:sg,ranked:rI,mat,tri,opts});
@@ -1208,6 +1218,7 @@ function PDlg({isAdmin,onClose,rI,rAI,mat,header,sigs,tri,classes,eleves}){
         {[{id:"saisie",l:"📋 Fiche de saisie des notes (Paysage)"},{id:"resultats",l:"📄 Résultats trimestriels (Portrait)"},{id:"annuelle",l:"🏆 Résultats fin d'année (Portrait)"},{id:"notesmat",l:"📊 Moyennes annuelles par matière, par élève (Paysage)"},{id:"registre",l:"📅 Registre d'appel, octobre à juin"},{id:"liste",l:"🪪 Liste nominative"},{id:"ages",l:"🎂 Tableau des âges et de scolarités"},{id:"cahier",l:"📘 Cahier des compositions"},{id:"synth",l:"🏫 Synthèse du trimestre, CP1 à CM2"},{id:"synthann",l:"🏫 Synthèse de fin d'année, CP1 à CM2"}].map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",fontSize:13}}><input type="radio" name="tp" checked={type===o.id} onChange={()=>setType(o.id)}/>{o.l}</label>)}
       </div>
     </div>
+    {type==="resultats"&&tri!==TR[2]&&<ChoixMat avecMat={avecMat} setAvecMat={setAvecMat}/>}
     <div style={{display:"flex",gap:14,flexWrap:"wrap",marginBottom:12}}>
       <label style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer",fontSize:13}}><input type="checkbox" checked={vierge} onChange={e=>setVierge(e.target.checked)}/>Page vierge</label>
       <label style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer",fontSize:13}}><input type="checkbox" checked={interl} onChange={e=>setInterl(e.target.checked)}/>Interlignes (écriture manuelle)</label>
@@ -1541,6 +1552,9 @@ function App(){
   const[unsaved,setUnsaved]=useState(false);
   const[showCfg,setShowCfg]=useState(false);
   const[showPD,setShowPD]=useState(false);
+  const[avecMat,majAvecMat]=useState(()=>{try{return localStorage.getItem("gn_avec_mat")!=="0";}catch(e){return true;}});
+  const setAvecMat=v=>{majAvecMat(v);try{localStorage.setItem("gn_avec_mat",v?"1":"0");}catch(e){}};
+  const voirMat=aTri===TR[2]||avecMat;
   const[showCP,setShowCP]=useState(false);
   const[showRC,setShowRC]=useState(false);
   const[showCM,setShowCM]=useState(false);
@@ -1767,7 +1781,7 @@ OBS_ABR=header.obs==="abr";OBS_VIDE=header.obs==="vide";
     {updBar}
     {notif&&<div style={{position:"fixed",top:8,left:"50%",transform:"translateX(-50%)",background:notif.color,color:"#fff",padding:"9px 20px",borderRadius:8,fontWeight:700,zIndex:9999,boxShadow:"0 2px 12px rgba(0,0,0,.25)",fontSize:13,maxWidth:"92vw",textAlign:"center"}}>{notif.msg}</div>}
 
-    {showPD&&<PDlg isAdmin={isA} onClose={()=>setShowPD(false)} rI={rI} rAI={rAI} mat={matieres} header={header} sigs={sigs} tri={aTri} classes={appState.classesData} eleves={eI}/>}
+    {showPD&&<PDlg isAdmin={isA} onClose={()=>setShowPD(false)} rI={rI} rAI={rAI} mat={matieres} header={header} sigs={sigs} tri={aTri} classes={appState.classesData} eleves={eI} avecMat={avecMat} setAvecMat={setAvecMat}/>}
     {showCP&&<CPwdDlg credentials={creds} setCredentials={setCreds} session={session} onClose={()=>setShowCP(false)} notify={notify}/>}
     {accueil&&<div className="mb" style={{zIndex:9000}}><div className="mo" role="dialog" aria-label="Ouverture"><b>{accueil==="classe"?"Choisissez la classe":`${aCl} : choisissez le trimestre`}</b>
       <div style={{display:"flex",flexDirection:"column",gap:8,marginTop:10}}>
@@ -1839,11 +1853,12 @@ OBS_ABR=header.obs==="abr";OBS_VIDE=header.obs==="vide";
 
       {aTab==="resultats"&&<div style={{background:"#fff",borderRadius:8,padding:"16px 14px",boxShadow:"0 2px 12px rgba(0,0,0,.1)",maxWidth:760,margin:"0 auto"}}>
         <OHdr header={header} titre={`RÉSULTATS DES ÉVALUATIONS DU ${aTri.toUpperCase()} TRIMESTRE`}/>
+        {aTri!==TR[2]&&<ChoixMat avecMat={avecMat} setAvecMat={setAvecMat}/>}
         {rI.length===0?<div style={{textAlign:"center",padding:"30px",color:"#888",fontSize:13}}>Aucun élève inscrit.</div>
         :<table style={{borderCollapse:"collapse",width:"100%",fontSize:11,marginTop:10}}>
           <thead><tr>
             <th style={thP}>N°</th><th style={thP}>Rang</th>
-            <th style={thP}>Matricule</th>
+            {voirMat&&<th style={thP}>Matricule</th>}
             <th style={{...thP,width:"28%"}}>Prénoms</th>
             <th style={{...thP,width:"22%"}}>NOM</th>
             <th style={{...thP,width:"12%"}}>Total<br/>notes</th>
@@ -1856,7 +1871,7 @@ OBS_ABR=header.obs==="abr";OBS_VIDE=header.obs==="vide";
             return(<tr key={e.id} style={{background:idx%2===0?"#fff":"#f7f9f7",borderTop:sep?"3px solid #111":undefined}}>
               <td style={{...tdP,textAlign:"center"}}>{idx+1}</td>
               <td style={{...tdP,textAlign:"center",fontWeight:700}}>{rl}</td>
-              <td style={{...tdP,textAlign:"center"}}>{e.matricule}</td>
+              {voirMat&&<td style={{...tdP,textAlign:"center"}}>{e.matricule}</td>}
               <td style={{...tdP,fontWeight:fw}}>{cap(e.prenom)}</td>
               <td style={{...tdP,fontWeight:fw}}>{e.nom.toUpperCase()}</td>
               <td style={{...tdP,textAlign:"center"}}>{m!==null&&e.c[aTri]?.total!==null?fmt(e.c[aTri].total):""}</td>
