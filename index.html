@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="icon" href="icon-192.png"/>
 <link rel="apple-touch-icon" href="icon-192.png"/>
-<title>Gestion des Notes — Guinée MEPU-A</title>
+<title>Saram École GN — Guinée École : notes, élèves et documents</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
@@ -197,7 +197,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.23.0";
+const APP_VERSION="2.24.0";
 const APP_BUILD="24/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -1283,8 +1283,8 @@ function Login({credentials,setCredentials,onLogin}){
   return(<div style={{minHeight:"100vh",background:"linear-gradient(135deg,#1a3a2a,#2d6a4f)",display:"flex",alignItems:"center",justifyContent:"center",padding:12}}>
     <div style={{background:"white",borderRadius:14,padding:"32px 34px",width:"100%",maxWidth:380,boxShadow:"0 8px 40px rgba(0,0,0,.3)",textAlign:"center"}}>
       <div style={{fontSize:36,marginBottom:6}}>📚</div>
-      <div style={{fontWeight:900,fontSize:17,color:"#1a3a2a"}}>GESTION DES NOTES</div>
-      <div style={{fontSize:11,color:"#888",marginBottom:22}}>GUINÉE — MEPU-A<div style={{fontSize:10,marginTop:2}}>Version {APP_VERSION} · {APP_BUILD}</div></div>
+      <div style={{fontWeight:900,fontSize:17,color:"#1a3a2a"}}>Saram École GN</div>
+      <div style={{fontSize:11,color:"#888",marginBottom:22}}>Guinée École : notes, élèves et documents<div style={{fontSize:10,marginTop:2}}>Version {APP_VERSION} · {APP_BUILD}</div></div>
       {!rm?(<form onSubmit={e=>{e.preventDefault();dL();}} autoComplete="on">
         
         <div style={{marginBottom:12,textAlign:"left"}}><div style={cL}>UTILISATEUR</div><select value={f.user} onChange={e=>setF(x=>({...x,user:e.target.value,err:""}))} style={{...cI,width:"100%",marginTop:3}}><option value="administrateur">Administrateur</option><option value="visiteur">Visiteur</option></select></div>
@@ -1744,7 +1744,7 @@ OBS_ABR=header.obs==="abr";OBS_VIDE=header.obs==="vide";
     <div className="nav"><div className="nvi">
       <div style={{display:"flex",alignItems:"center",gap:6,marginRight:4}}>
         <span style={{fontSize:17}}>📚</span>
-        <div><div style={{fontWeight:800,fontSize:11}}>NOTES GUINÉE</div><div style={{fontSize:9,opacity:.65}}>{session.username} · {isA?"Admin":"Visiteur"} · v{APP_VERSION}</div></div>
+        <div><div style={{fontWeight:800,fontSize:11}}>Saram École GN</div><div style={{fontSize:9,opacity:.65}}>{session.username} · {isA?"Admin":"Visiteur"} · v{APP_VERSION}</div></div>
       </div>
       <select value={aCl} onChange={e=>setACl(e.target.value)} style={{background:"rgba(255,255,255,.15)",color:"#f5e6c8",border:"1px solid rgba(255,255,255,.25)",borderRadius:5,padding:"5px 7px",fontSize:11,fontWeight:700,cursor:"pointer",maxWidth:160}}>
         {appState.availableClasses.map(cl=><option key={cl} value={cl} style={{background:"#1a3a2a"}}>{cl}</option>)}

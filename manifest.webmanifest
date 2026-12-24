@@ -1,2 +1,25 @@
-{"name":"Notes Guinée — Gestion des notes","short_name":"Notes Guinée","lang":"fr","start_url":"./","scope":"./","display":"standalone","background_color":"#1a3a2a","theme_color":"#1a3a2a",
-"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "name": "Saram École GN",
+  "short_name": "Saram École GN",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1a3a2a",
+  "theme_color": "#1a3a2a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "Guinée École : notes, élèves et documents"
+}
