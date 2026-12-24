@@ -22,6 +22,7 @@ body{margin:0;padding:0;font-family:Arial,sans-serif;background:#d5d5d5;}
 .tb.off{background:rgba(255,255,255,0.13);color:#f5e6c8;}
 .mb{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;display:flex;align-items:center;justify-content:center;padding:10px;}
 .mo{background:#fff;border-radius:12px;padding:22px 26px;width:100%;max-width:500px;max-height:93vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.3);}
+.grp>summary{list-style:none;display:inline-flex;align-items:center;}.grp>summary::-webkit-details-marker{display:none}.grp{margin-bottom:8px}.grp[open]{flex-basis:100%}.grpc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:flex-start}.nav .grp{margin:0;position:relative}.nav .grp[open]{flex-basis:auto}.nav .grpc{position:absolute;top:100%;left:0;z-index:600;flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:max-content;max-width:calc(100vw - 12px);max-height:70vh;overflow-y:auto;margin-top:4px;padding:6px;background:#1a3a2a;border:1px solid rgba(255,255,255,.3);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.4)}.nav .grpc>button{text-align:left}
 .ab{padding:6px 11px;border:none;border-radius:5px;cursor:pointer;font-weight:700;font-size:11px;white-space:nowrap;}
 .ni{border:none;background:transparent;width:100%;font-size:10px;outline:none;padding:1px 2px;text-align:center;font-family:Arial,sans-serif;}
 .ni:focus{background:#fffbe6;border-radius:3px;}
@@ -197,7 +198,7 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.26.0";
+const APP_VERSION="2.31.0";
 const APP_BUILD="24/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
@@ -725,9 +726,10 @@ function tableAges(h,eleves,vierge){
 function pAges({header:h,sigs,eleves,opts}){
   oPW(`${bHdr(h)}${bTit("TABLEAU DES ÂGES ET DE SCOLARITÉS",h.annee)}${tableAges(h,eleves,opts.vierge)}<table width="100%" style="width:100%;border-collapse:collapse;margin-top:24px"><tr><td style="border:none;text-align:center"><b>Chargé(e) de classe</b><br><br><br>${esc(sigs.droite?.nom)||DOTS}</td><td style="border:none;text-align:center"><b>Directeur</b><br><br><br>${esc(sigs.centre?.nom)||DOTS}</td></tr></table>`);
 }
-function AgesTab({header,eleves,isAdmin,uEl}){
+function AgesTab({header,eleves,isAdmin,uEl,imp}){
   const c={border:"1px solid #000",padding:3};
   return(<div style={{background:"#fff",borderRadius:8,padding:14,overflowX:"auto"}}>
+    {isAdmin&&<Groupe titre="📥 Importer / Photographier">{imp}</Groupe>}
     <OHdr header={header} titre="TABLEAU DES ÂGES ET DE SCOLARITÉS"/>
     <style>{".ages table{border-collapse:collapse;width:100%}.ages th,.ages td{border:1px solid #000;padding:2px 4px;font-size:11px}"}</style>
     <div className="ages" dangerouslySetInnerHTML={{__html:tableAges(header,eleves,false)}}/>
@@ -786,11 +788,22 @@ function associer(lus,eleves){
     if(motif)non.push({...l,motif});else{ok.push({e,mat:l.mat});pris.add(l.mat);vus.add(e.id);}});
   return{ok,non,ordre};
 }
+function Groupe({titre,fermer,fond="#3a5a8a",children}){
+  // fermer : menu de la barre, replié après un choix ou un toucher ailleurs (pas pour les imports, dont les fenêtres sont à l'intérieur)
+  const d=useRef(null);
+  useEffect(()=>{if(!fermer)return;const h=e=>{if(d.current&&!d.current.contains(e.target))d.current.open=false;};
+    document.addEventListener("pointerdown",h);return()=>document.removeEventListener("pointerdown",h);},[fermer]);
+  // le menu flotte sur la page : on le ramène dans l'écran s'il dépasse d'un bord
+  const placer=()=>{const c=d.current&&d.current.lastElementChild;if(!c||!fermer||!d.current.open)return;c.style.transform="";
+    const r=c.getBoundingClientRect(),large=document.documentElement.clientWidth,x=r.right>large-6?large-6-r.right:0;c.style.transform=`translateX(${Math.max(x,6-r.left)}px)`;};
+  return(<details ref={d} onToggle={placer} className="grp np"><summary className="ab" style={{background:fond,color:"#fff"}}>{titre} ▾</summary>
+    <div className="grpc" onClick={fermer?e=>{if(e.target.closest("button"))d.current.open=false;}:undefined}>{children}</div></details>);
+}
 function ImportMat({eleves,uEl,addMany}){
   const[r,setR]=useState(null);const[err,setErr]=useState("");
   const[camera,setCamera]=useState(false);const[lecture,setLecture]=useState(false);const[txt,setTxt]=useState(null);
   const photo=async file=>{setErr("");setLecture(true);
-    try{const l=lignesPhoto(await lirePhoto(file));if(!l)throw new Error("Rien de lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);}catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
+    try{const l=matriculesPhoto(await lirePhoto(file));if(!l)throw new Error("Rien de lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);}catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
   const apercu=()=>{const lus=txt.split("\n").filter(l=>!l.trim().startsWith("#")).map(l=>{const[mat="",prenom="",nom=""]=l.split(";").map(x=>x.trim());return{mat:mat.replace(/\s+/g,"").toUpperCase(),prenom,famille:nom,nom:(prenom+" "+nom).trim()};}).filter(x=>/\d/.test(x.mat));
     if(!lus.length){setErr("Aucune ligne avec un matricule. Format : Matricule;Prénoms;Nom");return;}setErr("");setTxt(null);setR(associer(lus,eleves));};
   const choisir=async ev=>{const file=ev.target.files[0];ev.target.value="";if(!file)return;setErr("");
@@ -873,6 +886,99 @@ function rangees(data){
     .forEach(m=>{const d=r[r.length-1];if(d&&m.y-d.y<haut*.6){d.m.push(m);d.y=d.m.reduce((s,x)=>s+x.y,0)/d.m.length;}else r.push({y:m.y,m:[m]});});
   return r.map(l=>l.m.sort((a,b)=>a.x-b.x).map(m=>m.t).join(" ")).join("\n");
 }
+// ── Tableau photographié : l'en-tête donne les colonnes, seul ce qui est en dessous est lu comme contenu ──
+const TITRES=[["Prénoms et Nom",/^(prenoms? (et )?noms?|noms? (et )?prenoms?|eleves?)$/],["Date de naissance",/^(date (de )?naiss\w*|ne e le)$/],["Lieu",/^lieu( (de )?naiss\w*)?$/],["Père",/^(nom (du )?)?pere$/],["Mère",/^(nom (de la )?)?mere$/],["Redoublements",/^redoubl\w*$/],["Téléphone",/^(tel|telephone|contacts?)$/],["Matricule",/^(n )?(mat|matricules?)$/],["Prénoms",/^prenoms?$/],["Nom",/^noms?$/],["Sexe",/^(sexe|genre)$/],["N°",/^(n|no|num\w*|rang)$/],["",/^(total|moy\w*|obs\w*|age|signature)$/]];
+const netPhoto=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function motsPlaces(data){
+  const med=a=>a.length?[...a].sort((x,y)=>x-y)[a.length>>1]:0;
+  const w=(data.words||[]).filter(x=>x.bbox&&x.text.replace(/[|_\-—.\[\](){}:;'"]+/g,"").trim());
+  const pente=med((data.lines||[]).map(l=>l.baseline).filter(b=>b&&b.x1-b.x0>100).map(b=>(b.y1-b.y0)/(b.x1-b.x0)));
+  const haut=med(w.map(x=>x.bbox.y1-x.bbox.y0)),r=[];
+  w.map(x=>({t:x.text.replace(/[|\[\]{}]+/g,""),x0:x.bbox.x0,x1:x.bbox.x1,y:(x.bbox.y0+x.bbox.y1)/2-pente*(x.bbox.x0+x.bbox.x1)/2})).sort((a,b)=>a.y-b.y)
+    .forEach(m=>{const d=r[r.length-1];if(d&&m.y-d.y<haut*.6){d.m.push(m);d.y=d.m.reduce((s,x)=>s+x.y,0)/d.m.length;}else r.push({y:m.y,m:[m]});});
+  r.forEach(l=>l.m.sort((a,b)=>a.x0-b.x0));return{r,haut};
+}
+// Découpe une rangée d'en-tête en cellules (« Date de naissance » reste une seule cellule)
+function cellules(m,matieres,haut){
+  const res=[];
+  for(let i=0;i<m.length;){
+    let pris=null;
+    for(let n=Math.min(4,m.length-i);n>0&&!pris;n--){
+      const g=m.slice(i,i+n);if(g.some((x,j)=>j&&x.x0-g[j-1].x1>haut*1.6))continue;
+      const t=netPhoto(g.map(x=>x.t).join(" "));if(!t)continue;
+      const mat=matieres.find(k=>{const c=netPhoto(k);return c===t||(t.length>=3&&!t.includes(" ")&&c.startsWith(t));});
+      const col=mat?["note:"+mat]:TITRES.find(([,re])=>re.test(t));
+      if(col)pris={titre:col[0],x0:g[0].x0,x1:g[n-1].x1,n};
+    }
+    if(!pris)pris={titre:"",x0:m[i].x0,x1:m[i].x1,n:1};
+    res.push(pris);i+=pris.n;
+  }
+  return res;
+}
+function lireTableau(data,matieres=[]){
+  const{r,haut}=motsPlaces(data);
+  let tete=null,iT=-1;
+  for(let i=0;i<r.length&&!tete;i++){
+    const c=cellules(r[i].m,matieres,haut),utiles=c.filter(x=>x.titre&&x.titre!=="N°");
+    if(utiles.length>=2||utiles.some(x=>x.titre==="Matricule")&&c.length<=4){tete=c;iT=i;}
+  }
+  if(!tete)return null;
+  // les lignes d'en-tête répétées (autre page) ne sont pas des élèves
+  const corps=r.slice(iT+1).filter(l=>cellules(l.m,matieres,haut).filter(x=>x.titre&&x.titre!=="N°").length<2);
+  // frontière entre deux colonnes : le plus large espace vide entre les deux titres
+  const tous=corps.flatMap(l=>l.m),bornes=tete.slice(1).map((b,i)=>{
+    const a=tete[i],g=(a.x0+a.x1)/2,d=(b.x0+b.x1)/2;let fin=g,mieux=0,pos=(a.x1+b.x0)/2;
+    [...tous.filter(m=>m.x1>g&&m.x0<d).sort((x,y)=>x.x0-y.x0),{x0:d,x1:d}].forEach(m=>{if(m.x0-fin>mieux){mieux=m.x0-fin;pos=(fin+m.x0)/2;}fin=Math.max(fin,m.x1);});
+    return pos;});
+  const lignes=corps.map(l=>{const c=tete.map(()=>[]);l.m.forEach(m=>{const x=(m.x0+m.x1)/2;let k=0;while(k<bornes.length&&x>bornes[k])k++;c[k].push(m.t);});return c.map(v=>v.join(" ").trim());});
+  return{titres:tete.map(x=>x.titre),lignes};
+}
+// Colonnes Matricule / Prénoms / Nom / autres, prêtes à corriger. null si l'en-tête n'est pas reconnu
+function tableEleves(data){
+  const t=lireTableau(data);if(!t)return null;
+  const gardes=t.titres.map((x,i)=>x&&x!=="N°"&&t.titres.indexOf(x)===i?i:-1).filter(i=>i>=0);
+  if(!gardes.some(i=>["Matricule","Nom","Prénoms","Prénoms et Nom"].includes(t.titres[i])))return null;
+  const titres=gardes.map(i=>t.titres[i]);
+  const lignes=t.lignes.map(l=>gardes.map(i=>t.titres[i]==="Matricule"?cleMat(l[i]).replace(/\$/g,"S"):t.titres[i]==="Sexe"?((l[i].match(/[MF]/i)||[""])[0].toUpperCase()):l[i])).filter(l=>l.some((v,j)=>v&&titres[j]!=="Sexe"&&/[A-Za-zÀ-ÿ]{2}|\d{3}/.test(v)));
+  return lignes.length?{titres,lignes}:null;
+}
+function matriculesPhoto(data){
+  const t=tableEleves(data);if(!t||!t.titres.includes("Matricule"))return lignesPhoto(rangees(data));
+  const v=(l,n)=>l[t.titres.indexOf(n)]||"";
+  return t.lignes.map(l=>{let p=v(l,"Prénoms"),n=v(l,"Nom");const tout=v(l,"Prénoms et Nom");if(tout){const m=tout.split(/\s+/);n=m.length>1?m.pop():"";p=m.join(" ");}
+    return[v(l,"Matricule"),p,n].join(";");}).join("\n");
+}
+function listePhoto(data){
+  const t=tableEleves(data);if(!t||!t.titres.some(x=>/Nom|Prénoms/.test(x)))return lignesPhoto(rangees(data));
+  return[t.titres,...t.lignes].map(l=>l.join("\t")).join("\n");
+}
+// Notes : chaque note est prise dans la colonne de sa matière ; une case non lue reste vide
+function notesPhoto(data,eleves,cols){
+  const t=lireTableau(data,cols),iC=t?cols.map(m=>t.titres.indexOf("note:"+m)):[];
+  const iT=t?t.titres.indexOf("Prénoms et Nom"):-1,iP=t?t.titres.indexOf("Prénoms"):-1,iN=t?t.titres.indexOf("Nom"):-1;
+  if(!t||iC.some(i=>i<0)||(iT<0&&(iP<0||iN<0)))return lignesNotes(rangees(data),eleves,cols.length);
+  return t.lignes.map(l=>{const nom=(iT>=0?l[iT]:l[iP]+" "+l[iN]).trim(),v=iC.map(i=>l[i].replace(/\s+/g,""));
+    if(!/[A-Za-zÀ-ÿ]{2}/.test(nom))return"";
+    return(v.every(x=>x===""||x==="-"||/^\d{1,2}([.,]\d{1,2})?$/.test(x))&&v.some(x=>x)?"":"# ")+[nom,...v].join(" ; ");}).filter(x=>x).join("\n");
+}
+// Photo préparée avant lecture : agrandie, contraste local (ombres) et traits du tableau effacés
+async function preparerImage(file){
+  try{
+    const img=await createImageBitmap(file,{imageOrientation:"from-image"});
+    const k=Math.min(3,2600/Math.max(img.width,img.height)),W=Math.round(img.width*k),H=Math.round(img.height*k);
+    const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");g.drawImage(img,0,0,W,H);
+    const d=g.getImageData(0,0,W,H),p=d.data,gris=new Uint8Array(W*H),S=new Float64Array((W+1)*(H+1));
+    for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){const i=y*W+x;gris[i]=(p[4*i]*3+p[4*i+1]*6+p[4*i+2])/10;s+=gris[i];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+s;}}
+    const noir=new Uint8Array(W*H),R=20;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const a=Math.max(0,x-R),b=Math.min(W,x+R+1),e=Math.max(0,y-R),f=Math.min(H,y+R+1),
+      m=(S[f*(W+1)+b]-S[e*(W+1)+b]-S[f*(W+1)+a]+S[e*(W+1)+a])/((b-a)*(f-e));noir[y*W+x]=gris[y*W+x]<m*.85?1:0;}
+    const trait=new Uint8Array(W*H);
+    const balayer=(n1,n2,pas1,pas2,min)=>{for(let i=0;i<n1;i++){let debut=0;for(let j=0;j<=n2;j++){if(j<n2&&noir[i*pas1+j*pas2])continue;if(j-debut>=min)for(let q=debut;q<j;q++)trait[i*pas1+q*pas2]=1;debut=j+1;}}};
+    balayer(H,W,W,1,90);balayer(W,H,1,W,70);
+    for(let i=0;i<W*H;i++){const v=noir[i]&&!trait[i]?0:255;p[4*i]=p[4*i+1]=p[4*i+2]=v;p[4*i+3]=255;}
+    g.putImageData(d,0,0);return c;
+  }catch(e){return file;}
+}
 function lignesPhoto(texte){
   const douteux=[];
   const lues=texte.split(/\r?\n/).map(l=>{
@@ -903,7 +1009,7 @@ function lirePhoto(file){
 }
 async function lireTexte(file){
   await chargerOCR();const w=await window.Tesseract.createWorker("fra");
-  try{await w.setParameters({tessedit_pageseg_mode:"6"});const{data}=await w.recognize(file,{rotateAuto:true});return rangees(data);}finally{await w.terminate();}
+  try{await w.setParameters({tessedit_pageseg_mode:"6"});const{data}=await w.recognize(await preparerImage(file),{rotateAuto:true});return data;}finally{await w.terminate();}
 }
 function CameraDlg({onPhoto,onClose,titre="Photographier une liste"}){
   const video=useRef(null);const[err,setErr]=useState("");const[pret,setPret]=useState(false);
@@ -911,7 +1017,7 @@ function CameraDlg({onPhoto,onClose,titre="Photographier une liste"}){
   const eclairer=async oui=>{try{await piste.current.applyConstraints({advanced:[{torch:oui}]});setLampe(oui);}catch(e){setALampe(false);}};
   const basculer=()=>{localStorage.setItem("gn_lampe",lampe?"non":"oui");eclairer(!lampe);};
   useEffect(()=>{let flux=null,fini=false;(async()=>{try{
-      flux=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false})
+      flux=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:3840},height:{ideal:2160}},audio:false})
         .catch(e=>{if(e&&e.name==="NotAllowedError")throw e;return navigator.mediaDevices.getUserMedia({video:true,audio:false});});
       if(fini){flux.getTracks().forEach(t=>t.stop());return;}
       video.current.srcObject=flux;await video.current.play();setPret(true);
@@ -922,6 +1028,7 @@ function CameraDlg({onPhoto,onClose,titre="Photographier une liste"}){
   const prendre=()=>{const v=video.current,c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>{if(b){onClose();onPhoto(b);}},"image/jpeg",.92);};
   return(<div className="mb"><div className="mo" role="dialog" aria-label="Caméra">
     <b>{titre}</b>
+    <div style={{fontSize:12,marginTop:4}}>Cadrez tout le tableau <b>avec sa ligne d'en-tête</b>, bien à plat, sans ombre.</div>
     {err?<div role="alert" style={{color:"#c00",fontSize:13,margin:"10px 0"}}>{err}</div>:<video ref={video} autoPlay muted playsInline onPlaying={()=>setPret(true)} style={{display:"block",width:"100%",maxHeight:"60vh",background:"#000",borderRadius:6,margin:"10px 0"}}/>}
     {aLampe?<button className="ab" aria-pressed={lampe} onClick={basculer} style={{width:"100%",marginBottom:8,background:lampe?"#f5c842":"#555",color:lampe?"#1a1208":"#fff"}}>{lampe?"🔦 Éteindre la lampe":"🔦 Allumer la lampe"}</button>:pret&&<div style={{fontSize:11,color:"#666",marginBottom:8}}>La lampe n'est pas disponible avec cette caméra ou ce navigateur.</div>}
     {!pret&&!err&&<p role="status" style={{fontSize:12,color:"#c05a00"}}>Démarrage de la caméra… Autorisez-la si le téléphone le demande. Sinon, touchez « Ouvrir l'appareil photo ».</p>}
@@ -998,7 +1105,7 @@ function ImportListe({eleves,addMany,uEl}){
   const montrer=lignes=>{const lus=extraireListe(lignes);if(!lus.length)throw new Error("Aucun élève trouvé. Colonnes attendues : N°, Matricule, Prénoms, Nom.");setR(preparer(lus,eleves));setErr("");};
   const choisir=async ev=>{const file=ev.target.files[0];ev.target.value="";if(!file)return;try{montrer(await lireLignes(file));}catch(e){setErr(e.message);}};
   const photo=async file=>{setErr("");setLecture(true);
-    try{const l=lignesPhoto(await lirePhoto(file));if(!l)throw new Error("Aucun nom lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);
+    try{const l=listePhoto(await lirePhoto(file));if(!l)throw new Error("Aucun nom lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);
     }catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
   const col=txt!==null?decouper(txt):null;
   const types=col?col.types.map((t,i)=>choix[i]??t):[];
@@ -1157,8 +1264,8 @@ function ListeTab({etatSync,imp,header,eleves,isAdmin,uEl,inscrire,rmEl,addMany}
     <FormInscription inscrire={inscrire} connus={eleves}/>
     {(()=>{const n=eleves.filter(e=>e.prenom&&e.nom).map(e=>[mots(e.prenom+" "+e.nom),`${e.prenom} ${e.nom}`]);const d=[...new Set(n.filter(([k],i)=>n.findIndex(x=>x[0]===k)!==i).map(x=>x[1]))];return d.length>0&&<div role="alert" style={{color:"#c05a00",fontWeight:700,fontSize:12,marginBottom:8}}>Noms en double à vérifier : {d.join(", ")}</div>;})()}
     {(()=>{const d=eleves.filter(e=>e.matricule&&chercheMat(e.matricule,e.id));return d.length>0&&<div role="alert" style={{color:"#b3261e",fontWeight:700,fontSize:12,marginBottom:8}}>Matricules en double à corriger : {d.map(e=>`${e.matricule} (${e.prenom} ${e.nom})`).join(", ")}</div>;})()}
-    {imp}
-    <ImportMat eleves={eleves} uEl={uEl} addMany={addMany}/>
+    <Groupe titre="📥 Importer / Photographier">{imp}
+    <ImportMat eleves={eleves} uEl={uEl} addMany={addMany}/></Groupe>
     {eleves.length===0?<p style={{fontSize:12}}>Aucun élève inscrit : remplissez le formulaire ou importez une liste.</p>:
     <table style={{borderCollapse:"collapse",fontSize:11,width:"100%"}}><thead><tr>{["N°","Matricule","Élève","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone","Âge","Redoubl.","✕"].map(h=><th key={h} style={{border:"1px solid #000"}}>{h}</th>)}</tr></thead>
     <tbody>{eleves.map((e,i)=>{const k=header.classe+"#"+e.id,td={border:"1px solid #000",padding:2};return<tr key={e.id}><td style={{...td,whiteSpace:"nowrap"}}>{i+1}</td><td style={td}><Champ className="ii" data-nom="Matricule" aria-label="Matricule" style={{minWidth:80}} value={e.matricule} valide={refusMat(e.id)} onCommit={v=>uEl(e.id,"matricule",cleMat(v))}/></td><td style={{...td,whiteSpace:"nowrap"}}>{[["prenom","Prénom",e.nom],["nom","Nom",e.prenom]].map(([f,l,autre])=><Champ key={f} className="ii" data-nom={l} aria-label={l} placeholder={l} style={{width:f==="nom"?90:110}} autoCapitalize={f==="nom"?"characters":"words"} value={f==="nom"?majNom(e[f]):majPre(e[f])} valide={v=>!v&&!autre?"Le prénom et le nom ne peuvent pas être vides tous les deux.":""} onCommit={v=>uEl(e.id,f,v)}/>)}</td><td style={td}><select className="ii" aria-label="Sexe" style={{minWidth:38}} value={e.sexe} onChange={x=>uEl(e.id,"sexe",x.target.value)}><option>M</option><option>F</option></select></td>
@@ -1391,7 +1498,7 @@ function PhotoNotes({eleves,matieres,tri,uNote,addMany}){
   const[txt,setTxt]=useState(null);const[r,setR]=useState(null);const[err,setErr]=useState("");
   const cols=matieres.includes(mat)?[mat]:matieres;
   const photo=async file=>{setErr("");setLecture(true);
-    try{const l=lignesNotes(await lirePhoto(file),eleves,cols.length);if(!l)throw new Error("Aucune note lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);}catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
+    try{const l=notesPhoto(await lirePhoto(file),eleves,cols);if(!l)throw new Error("Aucune note lisible. Reprenez la photo bien à plat, avec une bonne lumière.");setTxt(l);}catch(e){setErr(e.message||"La lecture de la photo a échoué.");}setLecture(false);};
   const b={background:"#3a5a8a",color:"#fff"};
   return(<div className="np" style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:8}}>
     <select aria-label="Matière à photographier" value={mat} onChange={e=>setMat(e.target.value)}><option value="">Toutes les matières</option>{matieres.map(m=><option key={m}>{m}</option>)}</select>
@@ -1422,7 +1529,10 @@ function SaisieTab({header,sigs,ranked,matieres,tri,isAdmin,eI,aCl,uEl,uNote,rmE
       <button onClick={onMat} style={{background:"#3a5a8a",color:"#fff",border:"none",borderRadius:5,padding:"5px 12px",cursor:"pointer",fontWeight:700,fontSize:11}}>📚 Matières ({matieres.length})</button>
     </div>}
     {isAdmin&&(()=>{const k=ranked.reduce((a,e)=>a+matieres.filter(m=>Number(e.notes[tri]?.[m])>BAREME).length,0);return k?<div role="alert" style={{background:"#fde8e8",color:"#b3261e",border:"1px solid #b3261e",borderRadius:6,padding:"6px 10px",fontSize:12,fontWeight:700}}>{k} note(s) dépassent 10. Elles sont en rouge : corrigez-les.</div>:null;})()}
-    {isAdmin&&<PhotoNotes key={aCl+tri} addMany={addMany} eleves={ranked.filter(e=>e.prenom.trim()||e.nom.trim())} matieres={matieres} tri={tri} uNote={uNote}/>}
+    {isAdmin&&<Groupe titre="📷 Importer / Photographier">
+    <ImportMat key={"mat"+aCl} eleves={eI} uEl={uEl} addMany={addMany}/>
+    <PhotoNotes key={aCl+tri} addMany={addMany} eleves={ranked.filter(e=>e.prenom.trim()||e.nom.trim())} matieres={matieres} tri={tri} uNote={uNote}/>
+    </Groupe>}
     {isAdmin&&choix.length>0&&<div className="np" style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:8}}>
       <button className="ab" style={{background:"#9a2a1a",color:"#fff"}} onClick={()=>rmEl(choix)}>Supprimer la sélection ({choix.length})</button>
       <button className="ab" onClick={()=>choisir([])}>Tout désélectionner</button></div>}
@@ -1802,21 +1912,24 @@ OBS_ABR=header.obs==="abr";OBS_VIDE=header.obs==="vide";
       <select value={aCl} onChange={e=>setACl(e.target.value)} style={{background:"rgba(255,255,255,.15)",color:"#f5e6c8",border:"1px solid rgba(255,255,255,.25)",borderRadius:5,padding:"5px 7px",fontSize:11,fontWeight:700,cursor:"pointer",maxWidth:160}}>
         {appState.availableClasses.map(cl=><option key={cl} value={cl} style={{background:"#1a3a2a"}}>{cl}</option>)}
       </select>
-      <select value={aTri} onChange={e=>setATri(e.target.value)} style={{background:"rgba(255,255,255,.15)",color:"#f5e6c8",border:"1px solid rgba(255,255,255,.25)",borderRadius:5,padding:"5px 7px",fontSize:11,fontWeight:700,cursor:"pointer",maxWidth:80}}>
+      <select value={aTri} onChange={e=>setATri(e.target.value)} style={{background:"rgba(255,255,255,.15)",color:"#f5e6c8",border:"1px solid rgba(255,255,255,.25)",borderRadius:5,padding:"5px 7px",fontSize:11,fontWeight:700,cursor:"pointer",maxWidth:110}}>
         {TR.map(t=><option key={t} value={t} style={{background:"#1a3a2a"}}>{t} Tri.</option>)}
       </select>
-      <div style={{display:"flex",flexWrap:"wrap",gap:3}}>
-        {[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"},...(isA?[{id:"liste",l:"📝 Inscription"}]:[]),{id:"ages",l:"🎂 Âges"}].map(t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} onClick={()=>setATab(t.id)}>{t.l}</button>)}
-      </div>
+      {(()=>{const onglets=[{id:"saisie",l:"✏️ Saisie"},{id:"resultats",l:"📄 Résultats"},{id:"annuelle",l:"🏆 Fin d'An."},{id:"matieres",l:"📊 Par matière"},...(isA?[{id:"liste",l:"📝 Inscription"}]:[]),{id:"ages",l:"🎂 Âges"}],courants=["saisie","resultats","liste"],autres=onglets.filter(t=>!courants.includes(t.id)),actif=autres.find(t=>t.id===aTab);
+      const bouton=t=><button key={t.id} className={`tb ${aTab===t.id?"on":"off"}`} aria-current={aTab===t.id?"page":undefined} onClick={()=>setATab(t.id)}>{t.l}</button>;return(<>
+      <div style={{display:"flex",flexWrap:"wrap",gap:3}}>{courants.map(id=>onglets.find(t=>t.id===id)).filter(Boolean).map(bouton)}</div>
+      <Groupe titre={actif?actif.l:"Plus"} fermer fond={actif?"#8a6a20":"#555"}>{autres.map(bouton)}</Groupe></>);})()}
       <div style={{display:"flex",gap:3,flexWrap:"wrap",marginLeft:"auto"}}>
         {isA&&<button className="ab" aria-label="Enregistrer" data-nom="Enregistrer" onClick={mSave} style={{background:unsaved?"#f5c842":"#4a7a2a",color:unsaved?"#1a1208":"#fff"}}>💾{unsaved?"●":""}</button>}
         <button className="ab" onClick={()=>setShowPD(true)} style={{background:"#2d6a4f",color:"#fff"}}>🖨️ Imprimer / Exporter</button>
-        {isA&&<button className="ab" onClick={()=>{setShowCfg(v=>!v);if(!showCfg)setTimeout(()=>window.scrollTo(0,0),50);}} style={{background:"#8a6a20",color:"#fff"}}>⚙️ En-tête</button>}
-        {isA&&<button className="ab" aria-label="Gérer les classes" data-nom="Gérer les classes" onClick={()=>setShowCM(true)} style={{background:"#3a5a8a",color:"#fff"}}>🏫</button>}
-        {isA&&<button className="ab" aria-label="Réinitialiser la classe" data-nom="Réinitialiser la classe" onClick={()=>setShowRC(true)} style={{background:"#9a2a1a",color:"#fff"}}>🔄</button>}
         {isA&&(revoir.conflits.length+revoir.copies.length)>0&&<button className="ab" aria-label="À vérifier" data-nom="À vérifier" onClick={()=>setShowRv(true)} style={{background:"#f5c842",color:"#1a1208",borderRadius:50}}>⚠️ {revoir.conflits.length+revoir.copies.length}</button>}
-        <button className="ab" aria-label="Changer le mot de passe" data-nom="Changer le mot de passe" onClick={()=>setShowCP(true)} style={{background:"#5a4a7a",color:"#fff"}}>🔑</button>
-        <button className="ab" aria-label="Se déconnecter" data-nom="Se déconnecter" onClick={()=>setSession(null)} style={{background:"#555",color:"#fff"}}>🚪</button>
+        <Groupe titre="☰ Menu" fermer fond="#555">
+        {isA&&<button className="ab" onClick={()=>{setShowCfg(v=>!v);if(!showCfg)setTimeout(()=>window.scrollTo(0,0),50);}} style={{background:"#8a6a20",color:"#fff"}}>⚙️ En-tête</button>}
+        {isA&&<button className="ab" aria-label="Gérer les classes" data-nom="Gérer les classes" onClick={()=>setShowCM(true)} style={{background:"#3a5a8a",color:"#fff"}}>🏫 Classes</button>}
+        {isA&&<button className="ab" aria-label="Réinitialiser la classe" data-nom="Réinitialiser la classe" onClick={()=>setShowRC(true)} style={{background:"#9a2a1a",color:"#fff"}}>🔄 Réinitialiser la classe</button>}
+        <button className="ab" aria-label="Changer le mot de passe" data-nom="Changer le mot de passe" onClick={()=>setShowCP(true)} style={{background:"#5a4a7a",color:"#fff"}}>🔑 Mot de passe</button>
+        <button className="ab" aria-label="Se déconnecter" data-nom="Se déconnecter" onClick={()=>setSession(null)} style={{background:"#555",color:"#fff"}}>🚪 Déconnexion</button>
+        </Groupe>
       </div>
     </div></div>
 
@@ -1886,7 +1999,7 @@ OBS_ABR=header.obs==="abr";OBS_VIDE=header.obs==="vide";
 
       {aTab==="annuelle"&&<AnnTab header={header} sigs={sigs} ranked={rAI} stats={stAI}/>}
 
-      {aTab==="ages"&&<AgesTab key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
+      {aTab==="ages"&&<AgesTab key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl} imp={impL}/>}
       {aTab==="liste"&&<ListeTab etatSync={sync.etat} addMany={addMany} rmEl={rmEl} inscrire={inscrire} imp={impL} key={aCl} header={header} eleves={eI} isAdmin={isA} uEl={uEl}/>}
       {aTab==="matieres"&&<MoyMatTab header={header} sigs={sigs} eleves={eI} matieres={matieres} isAdmin={isA} uEl={uEl}/>}
     </div>
