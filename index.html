@@ -80,7 +80,8 @@ const sb=window.supabase.createClient(SURL,SKEY);
 const UID="saram-tech-admin";
 // ═══ SYNCHRONISATION MULTI-APPAREILS ═══
 // Règle : on compare l'ancêtre commun (dernière synchro), cet appareil et la base. Rien n'est jamais perdu.
-const PROTO=2;
+// Format des données. Les versions précédentes (format 2) refusent d'elles-mêmes d'écrire sur une base plus récente
+const PROTO=3;
 let dernierUid=0;
 function uid(){let n=Date.now()*1000+Math.floor(Math.random()*1000);if(n<=dernierUid)n=dernierUid+1;return dernierUid=n;} // unique d'un appareil à l'autre
 const delai=ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal;};
@@ -105,7 +106,7 @@ const remplie=e=>!!(e&&((e.prenom||"").trim()||(e.nom||"").trim()||(e.matricule|
 // données utiles seulement : sans lignes vides ni compteurs techniques
 function net(d){
   if(!d)return d;
-  const{_rev,_proto,_annee,classesData,...r}=d,cd={};
+  const{_rev,_proto,_annee,_app,classesData,...r}=d,cd={};
   Object.entries(classesData||{}).forEach(([k,c])=>{const{nextId,...x}=c;cd[k]={...x,matieres:c.matieres||getMD(k),eleves:(c.eleves||[]).filter(remplie)};});
   return{...r,classesData:cd,availableClasses:r.availableClasses||Object.keys(cd),corbeille:r.corbeille||[]};
 }
@@ -198,8 +199,8 @@ const SK="gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-const APP_VERSION="2.31.0";
-const APP_BUILD="24/12/2026";
+const APP_VERSION="2.34.0";
+const APP_BUILD="25/12/2026";
 const VER_CHECK_MS=5*60*1000;
 function vGt(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 async function fetchRemoteVersion(){
@@ -934,12 +935,21 @@ function lireTableau(data,matieres=[]){
   return{titres:tete.map(x=>x.titre),lignes};
 }
 // Colonnes Matricule / Prénoms / Nom / autres, prêtes à corriger. null si l'en-tête n'est pas reconnu
+// Quand la plupart des matricules ont la forme « 2 lettres + 9 chiffres », les confusions I/1, O/0, S/5… sont corrigées
+function corrigerMatricules(liste){
+  const forme=/^[A-Z0-9]{2}[0-9OILSBZ]{9}$/,net=liste.map(m=>m.replace(/[^A-Z0-9$]/g,"").replace(/\$/g,"S"));
+  if(net.filter(m=>forme.test(m)).length<Math.max(2,net.filter(m=>m).length*.6))return net;
+  const lettre={"0":"O","1":"I","5":"S","8":"B","2":"Z"},chiffre={O:"0",I:"1",L:"1",S:"5",B:"8",Z:"2"};
+  return net.map(m=>forme.test(m)?m.slice(0,2).replace(/\d/g,c=>lettre[c]||c)+m.slice(2).replace(/[A-Z]/g,c=>chiffre[c]||c):m);
+}
 function tableEleves(data){
   const t=lireTableau(data);if(!t)return null;
   const gardes=t.titres.map((x,i)=>x&&x!=="N°"&&t.titres.indexOf(x)===i?i:-1).filter(i=>i>=0);
   if(!gardes.some(i=>["Matricule","Nom","Prénoms","Prénoms et Nom"].includes(t.titres[i])))return null;
   const titres=gardes.map(i=>t.titres[i]);
-  const lignes=t.lignes.map(l=>gardes.map(i=>t.titres[i]==="Matricule"?cleMat(l[i]).replace(/\$/g,"S"):t.titres[i]==="Sexe"?((l[i].match(/[MF]/i)||[""])[0].toUpperCase()):l[i])).filter(l=>l.some((v,j)=>v&&titres[j]!=="Sexe"&&/[A-Za-zÀ-ÿ]{2}|\d{3}/.test(v)));
+  const lignes=t.lignes.map(l=>gardes.map(i=>t.titres[i]==="Matricule"?cleMat(l[i]):t.titres[i]==="Sexe"?((l[i].match(/[MF]/i)||[""])[0].toUpperCase()):l[i])).filter(l=>l.some((v,j)=>v&&titres[j]!=="Sexe"&&/[A-Za-zÀ-ÿ]{2}|\d{3}/.test(v)));
+  const iM=titres.indexOf("Matricule");
+  if(iM>=0)corrigerMatricules(lignes.map(l=>l[iM])).forEach((m,j)=>{lignes[j][iM]=m;});
   return lignes.length?{titres,lignes}:null;
 }
 function matriculesPhoto(data){
@@ -961,22 +971,20 @@ function notesPhoto(data,eleves,cols){
     if(!/[A-Za-zÀ-ÿ]{2}/.test(nom))return"";
     return(v.every(x=>x===""||x==="-"||/^\d{1,2}([.,]\d{1,2})?$/.test(x))&&v.some(x=>x)?"":"# ")+[nom,...v].join(" ; ");}).filter(x=>x).join("\n");
 }
-// Photo préparée avant lecture : agrandie, contraste local (ombres) et traits du tableau effacés
+// Photo préparée avant lecture : agrandie, traits du tableau et ombres effacés. Les lettres restent en niveaux de gris :
+// les passer en noir et blanc pur abîmait la lecture des documents imprimés
 async function preparerImage(file){
-  try{
-    const img=await createImageBitmap(file,{imageOrientation:"from-image"});
-    const k=Math.min(3,2600/Math.max(img.width,img.height)),W=Math.round(img.width*k),H=Math.round(img.height*k);
-    const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");g.drawImage(img,0,0,W,H);
-    const d=g.getImageData(0,0,W,H),p=d.data,gris=new Uint8Array(W*H),S=new Float64Array((W+1)*(H+1));
-    for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){const i=y*W+x;gris[i]=(p[4*i]*3+p[4*i+1]*6+p[4*i+2])/10;s+=gris[i];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+s;}}
-    const noir=new Uint8Array(W*H),R=20;
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const a=Math.max(0,x-R),b=Math.min(W,x+R+1),e=Math.max(0,y-R),f=Math.min(H,y+R+1),
-      m=(S[f*(W+1)+b]-S[e*(W+1)+b]-S[f*(W+1)+a]+S[e*(W+1)+a])/((b-a)*(f-e));noir[y*W+x]=gris[y*W+x]<m*.85?1:0;}
-    const trait=new Uint8Array(W*H);
-    const balayer=(n1,n2,pas1,pas2,min)=>{for(let i=0;i<n1;i++){let debut=0;for(let j=0;j<=n2;j++){if(j<n2&&noir[i*pas1+j*pas2])continue;if(j-debut>=min)for(let q=debut;q<j;q++)trait[i*pas1+q*pas2]=1;debut=j+1;}}};
-    balayer(H,W,W,1,90);balayer(W,H,1,W,70);
-    for(let i=0;i<W*H;i++){const v=noir[i]&&!trait[i]?0:255;p[4*i]=p[4*i+1]=p[4*i+2]=v;p[4*i+3]=255;}
-    g.putImageData(d,0,0);return c;
+  try{const img=await createImageBitmap(file,{imageOrientation:"from-image"});
+const k=Math.min(3,Math.max(1,2400/Math.max(img.width,img.height)));
+const W=Math.round(img.width*k),H=Math.round(img.height*k),c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(img,0,0,W,H);
+{const d=g.getImageData(0,0,W,H),p=d.data,gr=new Uint8Array(W*H);for(let i=0;i<W*H;i++)gr[i]=(p[4*i]*3+p[4*i+1]*6+p[4*i+2])/10;
+const S=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){s+=gr[y*W+x];S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+s;}}
+const R=30,fond=new Float32Array(W*H),noir=new Uint8Array(W*H),t=new Uint8Array(W*H);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const a=Math.max(0,x-R),b=Math.min(W,x+R+1),e=Math.max(0,y-R),f=Math.min(H,y+R+1),m=(S[f*(W+1)+b]-S[e*(W+1)+b]-S[f*(W+1)+a]+S[e*(W+1)+a])/((b-a)*(f-e));fond[y*W+x]=m;noir[y*W+x]=gr[y*W+x]<m*.85?1:0;}
+const bal=(n1,n2,p1,p2,min)=>{for(let i=0;i<n1;i++){let deb=0;for(let j=0;j<=n2;j++){if(j<n2&&noir[i*p1+j*p2])continue;if(j-deb>=min)for(let q=deb;q<j;q++)for(let o=-2;o<=2;o++){const z=(i+o)*p1+q*p2;if(i+o>=0&&i+o<n1)t[z]=1;}deb=j+1;}}};
+bal(H,W,W,1,Math.round(W*.05));bal(W,H,1,W,Math.round(W*.045));
+for(let i=0;i<W*H;i++){const v=t[i]?255:Math.min(255,gr[i]*235/Math.max(1,fond[i]));p[4*i]=p[4*i+1]=p[4*i+2]=v;}g.putImageData(d,0,0);}
+return c;
   }catch(e){return file;}
 }
 function lignesPhoto(texte){
@@ -1256,6 +1264,8 @@ function FormInscription({inscrire,connus}){
   </div>);
 }
 function ListeTab({etatSync,imp,header,eleves,isAdmin,uEl,inscrire,rmEl,addMany}){
+  const[sel,setSel]=useState([]);
+  const choix=sel.filter(id=>eleves.some(e=>e.id===id)),tous=eleves.length>0&&choix.length===eleves.length;
   if(!isAdmin)return<div style={{background:"#fff",padding:20}}>Liste réservée à l'administrateur.</div>;
   return(<div style={{background:"#fff",borderRadius:8,padding:14,overflowX:"auto"}}>
     <OHdr header={header} titre="LISTE NOMINATIVE"/>
@@ -1267,9 +1277,12 @@ function ListeTab({etatSync,imp,header,eleves,isAdmin,uEl,inscrire,rmEl,addMany}
     <Groupe titre="📥 Importer / Photographier">{imp}
     <ImportMat eleves={eleves} uEl={uEl} addMany={addMany}/></Groupe>
     {eleves.length===0?<p style={{fontSize:12}}>Aucun élève inscrit : remplissez le formulaire ou importez une liste.</p>:
-    <table style={{borderCollapse:"collapse",fontSize:11,width:"100%"}}><thead><tr>{["N°","Matricule","Élève","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone","Âge","Redoubl.","✕"].map(h=><th key={h} style={{border:"1px solid #000"}}>{h}</th>)}</tr></thead>
-    <tbody>{eleves.map((e,i)=>{const k=header.classe+"#"+e.id,td={border:"1px solid #000",padding:2};return<tr key={e.id}><td style={{...td,whiteSpace:"nowrap"}}>{i+1}</td><td style={td}><Champ className="ii" data-nom="Matricule" aria-label="Matricule" style={{minWidth:80}} value={e.matricule} valide={refusMat(e.id)} onCommit={v=>uEl(e.id,"matricule",cleMat(v))}/></td><td style={{...td,whiteSpace:"nowrap"}}>{[["prenom","Prénom",e.nom],["nom","Nom",e.prenom]].map(([f,l,autre])=><Champ key={f} className="ii" data-nom={l} aria-label={l} placeholder={l} style={{width:f==="nom"?90:110}} autoCapitalize={f==="nom"?"characters":"words"} value={f==="nom"?majNom(e[f]):majPre(e[f])} valide={v=>!v&&!autre?"Le prénom et le nom ne peuvent pas être vides tous les deux.":""} onCommit={v=>uEl(e.id,f,v)}/>)}</td><td style={td}><select className="ii" aria-label="Sexe" style={{minWidth:38}} value={e.sexe} onChange={x=>uEl(e.id,"sexe",x.target.value)}><option>M</option><option>F</option></select></td>
-      {[["naiss","Date de naissance","date"],["lieu","Lieu de naissance"],["pere","Père"],["mere","Mère"],["tel","Téléphone","tel"]].map(([f,l,t])=><td key={f} style={td}><input className="ii" data-nom={l} aria-label={l} type={t||"text"} style={{minWidth:80}} value={e[f]||""} onChange={x=>uEl(e.id,f,x.target.value)}/></td>)}<td style={td}>{mesures(header,e).age??""}</td><td style={td}><select className="ii" aria-label={"Redoublements "+e.prenom} value={e.red||0} onChange={x=>uEl(e.id,"red",Number(x.target.value))}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></td><td style={{...td,textAlign:"center"}}><button data-nom="Supprimer l'élève" aria-label={`Supprimer ${e.prenom||""} ${e.nom||""}`} onClick={()=>rmEl([e.id])} style={{background:"#c00",color:"#fff",border:"none",borderRadius:3,padding:"1px 5px",fontSize:10}}>✕</button></td></tr>;})}</tbody></table>}
+    <>{choix.length>0&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:8}}>
+      <button className="ab" style={{background:"#9a2a1a",color:"#fff"}} onClick={()=>rmEl(choix)}>Supprimer la sélection ({choix.length})</button>
+      <button className="ab" onClick={()=>setSel([])}>Tout désélectionner</button></div>}
+    <table style={{borderCollapse:"collapse",fontSize:11,width:"100%"}}><thead><tr><th style={{border:"1px solid #000",whiteSpace:"nowrap",padding:4}}><label><input type="checkbox" aria-label="Tout sélectionner" checked={tous} onChange={()=>setSel(tous?[]:eleves.map(e=>e.id))}/> Tous</label></th>{["N°","Matricule","Élève","Sexe","Date de naissance","Lieu de naissance","Père","Mère","Téléphone","Âge","Redoubl.","✕"].map(h=><th key={h} style={{border:"1px solid #000"}}>{h}</th>)}</tr></thead>
+    <tbody>{eleves.map((e,i)=>{const k=header.classe+"#"+e.id,td={border:"1px solid #000",padding:2};return<tr key={e.id} style={choix.includes(e.id)?{background:"#fde8e4"}:undefined}><td style={{...td,textAlign:"center"}}><input type="checkbox" style={{width:18,height:18}} aria-label={`Sélectionner ${e.prenom||""} ${e.nom||""}`} checked={choix.includes(e.id)} onChange={()=>setSel(choix.includes(e.id)?choix.filter(x=>x!==e.id):[...choix,e.id])}/></td><td style={{...td,whiteSpace:"nowrap"}}>{i+1}</td><td style={td}><Champ className="ii" data-nom="Matricule" aria-label="Matricule" style={{minWidth:80}} value={e.matricule} valide={refusMat(e.id)} onCommit={v=>uEl(e.id,"matricule",cleMat(v))}/></td><td style={{...td,whiteSpace:"nowrap"}}>{[["prenom","Prénom",e.nom],["nom","Nom",e.prenom]].map(([f,l,autre])=><Champ key={f} className="ii" data-nom={l} aria-label={l} placeholder={l} style={{width:f==="nom"?90:110}} autoCapitalize={f==="nom"?"characters":"words"} value={f==="nom"?majNom(e[f]):majPre(e[f])} valide={v=>!v&&!autre?"Le prénom et le nom ne peuvent pas être vides tous les deux.":""} onCommit={v=>uEl(e.id,f,v)}/>)}</td><td style={td}><select className="ii" aria-label="Sexe" style={{minWidth:38}} value={e.sexe} onChange={x=>uEl(e.id,"sexe",x.target.value)}><option>M</option><option>F</option></select></td>
+      {[["naiss","Date de naissance","date"],["lieu","Lieu de naissance"],["pere","Père"],["mere","Mère"],["tel","Téléphone","tel"]].map(([f,l,t])=><td key={f} style={td}><input className="ii" data-nom={l} aria-label={l} type={t||"text"} style={{minWidth:80}} value={e[f]||""} onChange={x=>uEl(e.id,f,x.target.value)}/></td>)}<td style={td}>{mesures(header,e).age??""}</td><td style={td}><select className="ii" aria-label={"Redoublements "+e.prenom} value={e.red||0} onChange={x=>uEl(e.id,"red",Number(x.target.value))}>{[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></td><td style={{...td,textAlign:"center"}}><button data-nom="Supprimer l'élève" aria-label={`Supprimer ${e.prenom||""} ${e.nom||""}`} onClick={()=>rmEl([e.id])} style={{background:"#c00",color:"#fff",border:"none",borderRadius:3,padding:"1px 5px",fontSize:10}}>✕</button></td></tr>;})}</tbody></table></>}
   </div>);
 }
 function ChoixMat({avecMat,setAvecMat}){return(<div role="radiogroup" aria-label="Matricule" style={{display:"flex",gap:14,flexWrap:"wrap",justifyContent:"center",margin:"8px 0",fontSize:13}}>{[[true,"Avec matricule"],[false,"Sans matricule"]].map(([v,l])=><label key={l} style={{display:"flex",alignItems:"center",gap:6,cursor:"pointer"}}><input type="radio" checked={avecMat===v} onChange={()=>setAvecMat(v)}/>{l}</label>)}</div>);}
@@ -1707,8 +1720,9 @@ function App(){
   const courant=useRef(null);courant.current={appState,creds};
   const mem=useRef(null);
   if(!mem.current){
-    const s=lireJ("gn_sync_ptny",null),a=lireJ("gn_base_ptny",null),ancien=!(s&&s.p===PROTO);
-    mem.current={v:ancien?null:a?.v||null,base:ancien?null:a?.d||null,rev:ancien?0:a?.rev||0,attente:!ancien&&!!s.attente,annee:s?.annee,
+    const s=lireJ("gn_sync_ptny",null),a=lireJ("gn_base_ptny",null),ancien=!(s&&(s.p===2||s.p===PROTO));
+    // après la mise à jour, on relit la base (v vide) ; les saisies en attente sont conservées et réunies
+    mem.current={v:ancien||s.p!==PROTO?null:a?.v||null,base:ancien?null:a?.d||null,rev:ancien?0:a?.rev||0,attente:!ancien&&!!s.attente,annee:s?.annee,
       ancien:ancien&&!!lLoc()?.classesData,enCours:null,echec:false};
     if(!s)ecrireJ("gn_sync_ptny",ancien&&lLoc()?.classesData?{ancien:true}:{p:PROTO,attente:false});
   }
@@ -1728,6 +1742,8 @@ function App(){
   const recevoir=ligne=>{
     const m=mem.current,ici=paquet(),distant=net(ligne.data);
     if((distant&&ligne.data._proto||0)>PROTO)throw new Error("Une version plus récente existe : mettez à jour l'application");
+    // un appareil resté sur une ancienne version ne modifie plus les données
+    if(ligne.data._app&&vGt(ligne.data._app,APP_VERSION))throw new Error("Appareil non à jour : mettez à jour l'application pour enregistrer");
     const jamais=!m.base&&!m.ancien; // appareil neuf : ses saisies sont des ajouts
     const perime=m.attente&&m.annee&&m.annee!==anneeSco();
     if(egal(net(ici),distant)){}
@@ -1741,7 +1757,7 @@ function App(){
     }else appliquer(distant);
     m.ancien=false;
     ancrer(distant,ligne.updated_at,Number(ligne.data._rev)||0);
-    marquer(!egal(net(paquet()),distant));
+    marquer(!egal(net(paquet()),distant)||ligne.data._app!==APP_VERSION); // inscrit la version la plus récente dans la base
   };
   const faireSync=async()=>{
     const m=mem.current;
@@ -1754,7 +1770,7 @@ function App(){
         if(v&&v!==m.v){const l=await dbLire();if(!l?.data?.classesData)throw new Error("Données en ligne illisibles : rien n'a été modifié");recevoir(l);}
         if(!v){m.ancien=false;m.base=null;m.v=null;m.rev=0;marquer(true);}
         if(!m.attente){fait=true;break;}
-        const d=net(paquet()),envoi={...d,_proto:PROTO,_rev:(m.rev||0)+1,_annee:anneeSco()};
+        const d=net(paquet()),envoi={...d,_proto:PROTO,_app:APP_VERSION,_rev:(m.rev||0)+1,_annee:anneeSco()};
         const nv=await dbEcrire(envoi,m.v);
         if(nv){ancrer(d,nv,envoi._rev);marquer(!egal(net(paquet()),d));fait=true;}
       }
