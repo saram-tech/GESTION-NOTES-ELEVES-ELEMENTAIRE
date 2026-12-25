@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.50.10";
+var APP_VERSION = "2.50.18";
 var APP_BUILD = "25/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -1778,7 +1778,7 @@ function sauver(blob, nom) {
 // Vrai classeur Excel : une feuille par document, tableaux quadrillés, ajusté à la largeur de la page
 function xlsx(_x3, _x4, _x5) {
   return _xlsx.apply(this, arguments);
-}
+} // Word ne connaît ni « flex » ni « grid » : ces blocs deviennent des tableaux sans bordure ; les sauts de page sont rendus explicites
 function _xlsx() {
   _xlsx = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee23(pages, nom, rendre) {
     var wb, fin, BL, txt, net, entete, blob;
@@ -1829,6 +1829,7 @@ function _xlsx() {
                 return tr([l].concat(_toConsumableArray(v.slice(i * 3, i * 3 + 3))));
               }).join(""), "<tr><td colspan=\"3\">Admis (%) : total / filles</td><td colspan=\"2\">").concat(v[15], "</td><td>").concat(v[16], "</td></tr></table>");
             });
+            var fac = Math.max(1, PRN.t / 9.5);
             var data = _toConsumableArray(d.querySelectorAll("table")).filter(function (t) {
               return !entete(t);
             });
@@ -1838,25 +1839,56 @@ function _xlsx() {
                 return a + c.colSpan;
               }, 0);
             }))));
-            var ws = wb.addWorksheet("Feuille ".concat(n + 1), {
-              pageSetup: {
-                paperSize: 9,
-                orientation: p.land ? "landscape" : "portrait",
-                fitToPage: true,
-                fitToWidth: 1,
-                fitToHeight: 0,
-                margins: {
-                  left: .3,
-                  right: .3,
-                  top: .4,
-                  bottom: .4,
-                  header: 0,
-                  footer: 0
+            var ws, larg, y, textesLibres;
+            var ouvrir = function ouvrir() {
+              ws = wb.addWorksheet("Feuille ".concat(wb.worksheets.length + 1), {
+                pageSetup: {
+                  paperSize: 9,
+                  orientation: p.land ? "landscape" : "portrait",
+                  fitToPage: true,
+                  fitToWidth: 1,
+                  fitToHeight: 1,
+                  horizontalCentered: true,
+                  margins: {
+                    left: .3,
+                    right: .3,
+                    top: .4,
+                    bottom: .4,
+                    header: 0,
+                    footer: 0
+                  }
                 }
-              }
-            });
-            var larg = Array(nc).fill(4);
-            var y = 1;
+              });
+              larg = Array(nc).fill(4);
+              y = 1;
+              textesLibres = [];
+            };
+            // largeurs puis hauteurs des lignes de texte libre, calculées quand la feuille est complète
+            var fermer = function fermer() {
+              var tot = larg.reduce(function (a, w) {
+                  return a + w;
+                }, 0),
+                k = Math.max(1, 75 / tot);
+              larg.forEach(function (w, i) {
+                return ws.getColumn(i + 1).width = w * k;
+              });
+              textesLibres.forEach(function (o) {
+                var lignes = Math.max.apply(Math, _toConsumableArray(o.cases.map(function (_ref150) {
+                  var _ref151 = _slicedToArray(_ref150, 3),
+                    t = _ref151[0],
+                    a = _ref151[1],
+                    b = _ref151[2];
+                  var dispo = larg.slice(a - 1, b).reduce(function (q, w) {
+                    return q + w * k;
+                  }, 0);
+                  return t.split("\n").reduce(function (q, m) {
+                    return q + Math.max(1, Math.ceil(m.length * fac / dispo));
+                  }, 0);
+                })));
+                ws.getRow(o.y).height = Math.ceil(PRN.t * 1.45) * lignes;
+              });
+            };
+            ouvrir();
             var ligne = function ligne(textes) {
               textes = textes.filter(function (x) {
                 return x;
@@ -1880,9 +1912,12 @@ function _xlsx() {
                   size: PRN.t
                 };
               });
-              ws.getRow(y).height = 15 * Math.max.apply(Math, _toConsumableArray(textes.map(function (t) {
-                return t.split("\n").length;
-              })));
+              textesLibres.push({
+                y: y,
+                cases: textes.map(function (t, i) {
+                  return [t, 1 + i * pas, i === k - 1 ? nc : (i + 1) * pas];
+                })
+              });
               y++;
             };
             var table = function table(t) {
@@ -1918,10 +1953,16 @@ function _xlsx() {
                     textRotation: vert ? 90 : 0
                   };
                   if (rs > 1 || cs > 1) ws.mergeCells(y + i, x, y + i + rs - 1, x + cs - 1);
-                  if (cs === 1 && !vert) larg[x - 1] = Math.max(larg[x - 1] || 4, Math.min(30, Math.max.apply(Math, _toConsumableArray(v.split(/\n| (?=\S{6})/).map(function (m) {
+                  if (cs === 1 && !vert) larg[x - 1] = Math.max(larg[x - 1] || 4, Math.min(40, Math.ceil(Math.max.apply(Math, _toConsumableArray(v.split(td.tagName === "TD" ? /\n/ : /\s+/).map(function (m) {
                     return m.length;
-                  })).concat([td.tagName === "TD" ? v.length : 0])) + 2));
+                  }))) * fac * (td.tagName === "TH" ? 1.15 : 1)) + 2));
                   if (vert) ws.getRow(y + i).height = 80;
+                  if (cs > 1 && td.tagName === "TH") {
+                    var m = Math.ceil(Math.max.apply(Math, _toConsumableArray(v.split(/\s+/).map(function (q) {
+                      return q.length;
+                    }))) * fac * 1.15 / cs) + 1;
+                    for (var _b = 0; _b < cs; _b++) larg[x - 1 + _b] = Math.max(larg[x - 1 + _b] || 4, m);
+                  }
                   x += cs;
                 });
               });
@@ -1939,18 +1980,20 @@ function _xlsx() {
                   return;
                 }
                 var st = n.getAttribute("style") || "";
-                if (/page-break|break-(before|after)/.test(st)) ws.getRow(y - 1 || 1).addPageBreak();
-                if (/display:\s*flex/.test(st)) {
-                  ligne(_toConsumableArray(n.children).map(net));
-                  return;
-                }
-                n.querySelector("table,div") ? voir(n) : ligne([net(n)]);
+                var saut = function saut() {
+                    if (y > 1) {
+                      fermer();
+                      ouvrir();
+                    }
+                  },
+                  apres = /(page-)?break-after:\s*(page|always)/.test(st);
+                if (/(page-)?break-before:\s*(page|always)/.test(st)) saut();
+                if (/display:\s*(flex|grid)/.test(st)) ligne(_toConsumableArray(n.children).map(net));else n.querySelector("table,div") ? voir(n) : ligne([net(n)]);
+                if (apres) saut();
               });
             };
             voir(d.body);
-            larg.forEach(function (w, i) {
-              return ws.getColumn(i + 1).width = w;
-            });
+            if (y > 1) fermer();else wb.removeWorksheet(ws.id);
           });
           _context23.t0 = Blob;
           _context23.next = 11;
@@ -1977,13 +2020,335 @@ function _xlsx() {
   }));
   return _xlsx.apply(this, arguments);
 }
-function dl(pages, fmtF, nom) {
-  if (fmtF === "doc") pages = pages.map(function (p) {
-    return p.html.includes('class="mat"') ? _objectSpread(_objectSpread({}, p), {}, {
-      html: p.html.replace(/font-size:8pt/g, "font-size:7pt")
-    }) : p;
+function pourWord(html) {
+  var d = new DOMParser().parseFromString(html, "text/html"),
+    saut = function saut() {
+      var p = d.createElement("p");
+      p.setAttribute("style", "page-break-before:always;margin:0;font-size:1pt");
+      p.innerHTML = "&nbsp;";
+      return p;
+    };
+  _toConsumableArray(d.body.querySelectorAll("[style]")).forEach(function (e) {
+    var st = e.getAttribute("style");
+    if (/(page-)?break-before:\s*(page|always)/.test(st) && e.previousElementSibling) e.before(saut());
+    if (/(page-)?break-after:\s*(page|always)/.test(st) && e.nextElementSibling) e.after(saut());
   });
-  if (fmtF !== "xls") pages = pages.map(function (p) {
+  _toConsumableArray(d.body.querySelectorAll("div[style]")).reverse().forEach(function (e) {
+    if (!/display:\s*(flex|grid)/.test(e.getAttribute("style")) || !e.children.length) return;
+    var t = d.createElement("table");
+    t.setAttribute("width", "100%");
+    t.setAttribute("border", "0");
+    t.setAttribute("style", "border:none;margin-top:6pt");
+    var tr = t.insertRow();
+    _toConsumableArray(e.children).forEach(function (c) {
+      var td = tr.insertCell();
+      td.setAttribute("width", Math.floor(100 / e.children.length) + "%");
+      td.setAttribute("style", "border:none;vertical-align:top;text-align:" + (c.style.textAlign || e.style.textAlign || "left"));
+      td.appendChild(c);
+    });
+    e.replaceWith(t);
+  });
+  return _toConsumableArray(d.head.querySelectorAll("style")).map(function (x) {
+    return x.outerHTML;
+  }).join("") + d.body.innerHTML;
+}
+// ── Vrai fichier Word (.docx), construit à partir de la mise en page de l'impression directe ──
+function versDocx(pages) {
+  var MM = 96 / 25.4, images = [], corps = "", i = 0;
+  function tw(px) { return Math.round(px * 15); }
+  function x(t) { return String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function couleur(c) {
+    var m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?/.exec(c || "");
+    if (!m || m[4] === "0") return "";
+    return [1, 2, 3].map(function (k) { return ("0" + (+m[k]).toString(16)).slice(-2); }).join("").toUpperCase();
+  }
+  function section(page) {
+    var W = Math.round((page.land ? 297 : 210) * MM), H = Math.round((page.land ? 210 : 297) * MM);
+    var f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;left:-20000px;top:0;width:" + W + "px;height:" + H + "px;border:0";
+    document.body.appendChild(f);
+    return new Promise(function (ok) {
+      window.__fichePrete = ok;
+      var d = f.contentDocument;
+      d.open();
+      d.write(pageImp(page.html, page.land).replace("window.print()", "parent.__fichePrete()"));
+      d.close();
+      setTimeout(ok, 6000);
+    }).then(function () {
+      var d = f.contentDocument, w = f.contentWindow;
+      d.querySelectorAll("script,.cadre>thead,.cadre>tfoot").forEach(function (e) { e.remove(); });
+      var land = /landscape/.test(d.getElementById("page").textContent);
+      var larg = Math.round((land ? 297 : 210) * MM);
+      d.body.style.width = larg + "px";
+      var racine = d.querySelector(".cadre>tbody>tr>td");
+      var r = lecteur(d, w), liste = r.blocs(racine), g = r.boite(racine);
+      return { land: land, xml: assembler(liste, g.top), };
+    }).finally(function () { f.remove(); });
+  }
+  function lecteur(d, w) {
+    var ech = 1, utile = tw(parseFloat(d.body.style.width) - 16 * MM);
+    function st(e) { return w.getComputedStyle(e); }
+    function zoom(e) { var k = 1; while (e && e.nodeType === 1) { k *= parseFloat(e.style.zoom) || 1; e = e.parentElement; } return k; }
+    function boite(e) { return e.getBoundingClientRect(); }
+    function cache(e) { var c = st(e); return c.display === "none" || c.visibility === "hidden" || /^(STYLE|SCRIPT)$/.test(e.tagName); }
+    function enLigne(n) {
+      if (n.nodeType === 3) return true;
+      if (n.nodeType !== 1) return false;
+      if (/^(IMG|TABLE)$/.test(n.tagName)) return false;
+      if (n.tagName === "BR" || cache(n)) return true;
+      return /^inline/.test(st(n).display) && !n.querySelector("table,div,img,p");
+    }
+    function taille(e) { return Math.max(4, parseFloat(st(e).fontSize) * zoom(e) * ech * .75 * .98); }
+    function run(texte, e) {
+      var c = st(e), sz = Math.round(taille(e) * 2), pol = c.fontFamily.split(",")[0].replace(/["']/g, "").trim();
+      var souligne = "", a = e;
+      while (a && /^inline/.test(st(a).display)) {
+        if (/underline/.test(st(a).textDecorationLine)) souligne = "single";
+        else if (parseFloat(st(a).borderBottomWidth) > 0 && st(a).borderBottomStyle !== "none") souligne = /dotted|dashed/.test(st(a).borderBottomStyle) ? "dotted" : "single";
+        a = a.parentElement;
+      }
+      if (/underline/.test(c.textDecorationLine)) souligne = "single";
+      var col = couleur(c.color);
+      return '<w:r><w:rPr><w:rFonts w:ascii="' + x(pol) + '" w:hAnsi="' + x(pol) + '" w:cs="' + x(pol) + '"/>' +
+        (parseInt(c.fontWeight, 10) >= 600 ? "<w:b/>" : "") + (c.fontStyle === "italic" ? "<w:i/>" : "") +
+        (c.textTransform === "uppercase" ? "<w:caps/>" : "") + (col && col !== "000000" ? '<w:color w:val="' + col + '"/>' : "") +
+        '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' + (souligne ? '<w:u w:val="' + souligne + '"/>' : "") +
+        '</w:rPr><w:t xml:space="preserve">' + x(texte) + "</w:t></w:r>";
+    }
+    function image(img) {
+      var m = /^data:image\/(png|jpe?g|gif);base64,(.*)$/.exec(img.getAttribute("src") || ""), b = boite(img);
+      if (!m || !b.width) return "";
+      var n = images.length + 1, ext = m[1] === "jpg" ? "jpeg" : m[1], bin = atob(m[2]), u = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+      images.push({ nom: "image" + n + "." + ext, blob: new Blob([u]) });
+      var cx = Math.round(b.width * 9525), cy = Math.round(b.height * 9525);
+      return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + n + '" name="Image ' + n + '"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="' + n + '" name="Image ' + n + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img' + n + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+    }
+    // Un paragraphe à partir d'une suite de nœuds en ligne
+    function paragraphe(noeuds, parent) {
+      var xml = "", vide = true, espace = true, haut = 1e9, bas = -1e9, max = 0;
+      function voir(n) {
+        if (n.nodeType === 3) {
+          var t = n.textContent.replace(/[ \t\r\n]+/g, " ");
+          if (espace) t = t.replace(/^ /, "");
+          if (!t) return;
+          var g = d.createRange(); g.selectNodeContents(n);
+          var b = g.getBoundingClientRect();
+          if (b.height) { haut = Math.min(haut, b.top); bas = Math.max(bas, b.bottom); }
+          espace = / $/.test(t); vide = false; max = Math.max(max, taille(n.parentElement));
+          xml += run(t, n.parentElement);
+          return;
+        }
+        if (n.nodeType !== 1 || cache(n)) return;
+        if (n.tagName === "BR") { xml += "<w:r><w:br/></w:r>"; espace = true; return; }
+        // blanc à remplir (élément vide mais large)
+        if (!n.textContent.trim() && boite(n).width > 8) {
+          max = Math.max(max, taille(n)); vide = false; espace = false;
+          xml += run(new Array(Math.round(boite(n).width / (parseFloat(st(n).fontSize) * .28)) + 1).join("\u00a0"), n);
+          return;
+        }
+        if (parseFloat(st(n).marginLeft) > 6 && !espace) xml += run(new Array(Math.round(parseFloat(st(n).marginLeft) / 3.5) + 1).join("\u00a0"), n);
+        n.childNodes.forEach(voir);
+      }
+      noeuds.forEach(voir);
+      if (vide) return null;
+      var c = st(parent), al = /center/.test(c.textAlign) ? "center" : /right|end/.test(c.textAlign) ? "right" : /justify/.test(c.textAlign) ? "both" : "left";
+      var lh = parseFloat(c.lineHeight) * zoom(parent) * .75, ligne = Math.max(max * 1.15, Math.min(lh || 0, max * 1.6));
+      if (haut > bas) { var p = boite(parent); haut = p.top; bas = p.bottom; }
+      return { top: haut, bottom: bas, p: true, al: al, ligne: Math.round(ligne * 20), runs: xml };
+    }
+    function cote(c, nom, e) {
+      var v = parseFloat(c["border" + e + "Width"]), s = c["border" + e + "Style"];
+      if (!v || s === "none" || s === "hidden" || !couleur(c["border" + e + "Color"])) return "<w:" + nom + ' w:val="nil"/>';
+      return "<w:" + nom + ' w:val="' + (s === "dotted" || s === "dashed" || s === "double" ? s : "single") + '" w:sz="' + Math.max(4, Math.round(v * 4)) + '" w:color="' + couleur(c["border" + e + "Color"]) + '"/>';
+    }
+    function cadre(largeurs, lignes) {
+      var total = largeurs.reduce(function (a, b) { return a + b; }, 0);
+      return '<w:tbl><w:tblPr><w:tblW w:w="' + total + '" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="17" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="17" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' +
+        largeurs.map(function (l) { return '<w:gridCol w:w="' + l + '"/>'; }).join("") + "</w:tblGrid>" + lignes + "</w:tbl>";
+    }
+    function tableau(t) {
+      var rangs = Array.prototype.slice.call(t.rows).filter(function (r) { return !cache(r) && boite(r).height > 0; });
+      if (!rangs.length) return null;
+      var bords = [];
+      rangs.forEach(function (r) {
+        Array.prototype.forEach.call(r.cells, function (c) {
+          var b = boite(c);
+          if (!cache(c)) [b.left, b.right].forEach(function (v) { if (!bords.some(function (q) { return Math.abs(q - v) < 2.5; })) bords.push(v); });
+        });
+      });
+      bords.sort(function (a, b) { return a - b; });
+      function rang(v) { var m = 0; bords.forEach(function (q, k) { if (Math.abs(q - v) < Math.abs(bords[m] - v)) m = k; }); return m; }
+      var largeurs = bords.slice(1).map(function (v, k) { return tw(v - bords[k]); });
+      var total = largeurs.reduce(function (a, b) { return a + b; }, 0), avant = ech;
+      if (total > utile) {
+        ech *= utile / total;
+        largeurs = largeurs.map(function (l) { return Math.floor(l * utile / total); });
+      }
+      var grille = rangs.map(function () { return {}; });
+      rangs.forEach(function (r, y) {
+        Array.prototype.forEach.call(r.cells, function (c) {
+          if (cache(c)) return;
+          var b = boite(c), a = rang(b.left), z = rang(b.right);
+          if (z <= a) return;
+          var n = Math.min(c.rowSpan || 1, rangs.length - y);
+          for (var k = 0; k < n; k++) grille[y + k][a] = { c: c, span: z - a, debut: !k, fusion: n > 1 };
+        });
+      });
+      var lignes = rangs.map(function (r, y) {
+        var cases = "", k = 0;
+        while (k < largeurs.length) {
+          var o = grille[y][k], span = o ? o.span : 1;
+          var l = largeurs.slice(k, k + span).reduce(function (a, b) { return a + b; }, 0);
+          var tc = '<w:tcW w:w="' + l + '" w:type="dxa"/>' + (span > 1 ? '<w:gridSpan w:val="' + span + '"/>' : ""), contenu = "<w:p/>";
+          if (o) {
+            var c = st(o.c), fond = couleur(c.backgroundColor), vert = /vertical/.test(c.writingMode) ? c : null;
+            var dedans = o.c.querySelector("*"), tourne = /matrix\(-1/.test(c.transform);
+            if (!vert && dedans && /vertical/.test(st(dedans).writingMode)) { vert = st(dedans); tourne = /matrix\(-1/.test(vert.transform); }
+            tc += (o.fusion ? '<w:vMerge w:val="' + (o.debut ? "restart" : "continue") + '"/>' : "") +
+              "<w:tcBorders>" + cote(c, "top", "Top") + cote(c, "left", "Left") + cote(c, "bottom", "Bottom") + cote(c, "right", "Right") + "</w:tcBorders>" +
+              (fond && fond !== "FFFFFF" ? '<w:shd w:val="clear" w:color="auto" w:fill="' + fond + '"/>' : "") +
+              (vert ? '<w:textDirection w:val="' + (tourne ? "btLr" : "tbRl") + '"/>' : "") +
+              '<w:vAlign w:val="' + (c.verticalAlign === "top" ? "top" : c.verticalAlign === "bottom" ? "bottom" : "center") + '"/>';
+            if (o.debut) contenu = dansCase(blocs(o.c));
+          }
+          cases += "<w:tc><w:tcPr>" + tc + "</w:tcPr>" + contenu + "</w:tc>";
+          k += span;
+        }
+        var tete = r.parentElement.tagName === "THEAD";
+        return '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="' + Math.max(20, tw(boite(r).height - 1)) + '" w:hRule="atLeast"/>' + (tete ? "<w:tblHeader/>" : "") + "</w:trPr>" + cases + "</w:tr>";
+      }).join("");
+      ech = avant;
+      var b = boite(t);
+      return { top: b.top, bottom: b.bottom, xml: cadre(largeurs, lignes) };
+    }
+    // Blocs placés côte à côte (signatures, en-tête) : tableau sans bordure
+    function colonnes(e, enfants) {
+      var g = boite(e), largeurs = [], cases = "", x0 = g.left;
+      enfants.sort(function (a, b) { return boite(a).left - boite(b).left; });
+      enfants.forEach(function (c, k) {
+        var fin = k < enfants.length - 1 ? boite(enfants[k + 1]).left : g.right, l = Math.max(100, tw(fin - x0));
+        x0 = fin;
+        largeurs.push(l);
+        var liste = c.tagName === "TABLE" || c.tagName === "IMG" ? [un(c)].filter(Boolean) : blocs(c);
+        cases += '<w:tc><w:tcPr><w:tcW w:w="' + l + '" w:type="dxa"/></w:tcPr>' + dansCase(liste) + "</w:tc>";
+      });
+      return { top: g.top, bottom: g.bottom, xml: cadre(largeurs, "<w:tr><w:trPr><w:cantSplit/></w:trPr>" + cases + "</w:tr>") };
+    }
+    function un(e) {
+      if (e.tagName === "TABLE") return tableau(e);
+      var b = boite(e), c = st(e.parentElement);
+      var r = image(e);
+      return r ? { top: b.top, bottom: b.bottom, p: true, al: /center/.test(c.textAlign) ? "center" : "left", ligne: 0, runs: r } : null;
+    }
+    function blocs(el) {
+      var liste = [], suite = [];
+      function vider() { if (suite.length) { var p = paragraphe(suite, el); if (p) liste.push(p); suite = []; } }
+      el.childNodes.forEach(function (n) {
+        if (enLigne(n)) { suite.push(n); return; }
+        if (n.nodeType !== 1 || cache(n)) return;
+        vider();
+        var c = st(n), avant = c.breakBefore === "page", apres = c.breakAfter === "page";
+        if (avant) liste.push({ saut: true });
+        if (n.tagName === "TABLE" || n.tagName === "IMG") { var o = un(n); if (o) liste.push(o); }
+        else {
+          var fils = Array.prototype.filter.call(n.children, function (q) { return !cache(q) && boite(q).width > 0; });
+          var cotes = fils.length > 1 && fils.some(function (q, k) {
+            if (!k) return false;
+            var a = boite(fils[k - 1]), b = boite(q);
+            return b.top < a.bottom - 2 && b.left >= a.right - 2;
+          });
+          var texteNu = Array.prototype.some.call(n.childNodes, function (q) { return q.nodeType === 3 && q.textContent.trim(); });
+          if (cotes && (/flex|grid/.test(c.display) || !texteNu && !fils.every(enLigne))) liste.push(colonnes(n, fils));
+          else {
+            var dedans = blocs(n);
+            if (parseFloat(c.borderTopWidth) && parseFloat(c.borderLeftWidth) && c.borderTopStyle !== "none") {
+              var g = boite(n), l = tw(g.width);
+              dedans = [{ top: g.top, bottom: g.bottom, xml: cadre([l], '<w:tr><w:trPr><w:trHeight w:val="' + tw(g.height - 2) + '" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="' + l + '" w:type="dxa"/><w:tcBorders>' + cote(c, "top", "Top") + cote(c, "left", "Left") + cote(c, "bottom", "Bottom") + cote(c, "right", "Right") + "</w:tcBorders></w:tcPr>" + dansCase(dedans) + "</w:tc></w:tr>") }];
+            }
+            liste = liste.concat(dedans);
+          }
+        }
+        if (apres) liste.push({ saut: true });
+      });
+      vider();
+      return liste;
+    }
+    return { blocs: blocs, boite: boite };
+  }
+  function para(b, avant, saut, sect) {
+    return "<w:p><w:pPr>" + (saut ? "<w:pageBreakBefore/>" : "") +
+      '<w:spacing w:before="' + avant + '" w:after="0"' + (b.ligne ? ' w:line="' + b.ligne + '" w:lineRule="exact"' : "") + "/>" +
+      '<w:jc w:val="' + b.al + '"/>' + (sect || "") + "</w:pPr>" + b.runs + "</w:p>";
+  }
+  // Petit paragraphe d'espacement (indispensable aussi entre deux tableaux, que Word fusionnerait)
+  function cale(h, saut, sect, lie) {
+    return "<w:p><w:pPr>" + (lie || "") + (saut ? "<w:pageBreakBefore/>" : "") + '<w:spacing w:before="0" w:after="0" w:line="' + Math.max(20, h) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr>' + (sect || "") + "</w:pPr></w:p>";
+  }
+  function dansCase(liste) {
+    var xml = "", prec = null;
+    liste.forEach(function (b) {
+      if (b.saut) return;
+      if (b.p) xml += para(b, 0);
+      else { if (prec && !prec.p) xml += cale(20); xml += b.xml; }
+      prec = b;
+    });
+    return !prec ? "<w:p/>" : prec.p ? xml : xml + cale(20);
+  }
+  function assembler(liste, depart) {
+    var xml = "", bas = depart, saut = false, ecrit = false;
+    liste.forEach(function (b, n) {
+      if (b.saut) { if (ecrit) saut = true; return; }
+      var vide = saut ? 0 : Math.max(0, Math.min(60, b.top - bas));
+      var q = liste[n + 1], lie = q && q.xml && q.xml.split("<w:tr>").length <= 7 ? "<w:keepNext/>" : "";
+      if (b.p) xml += para(b, tw(vide), saut).replace("<w:pPr>", "<w:pPr>" + lie);
+      else {
+        if (saut || ecrit && vide >= 1 || /<\/w:tbl>$/.test(xml)) xml += cale(tw(vide), saut, "", b.xml.split("<w:tr>").length <= 7 ? "<w:keepNext/>" : "");
+        xml += b.xml;
+      }
+      bas = b.bottom; saut = false; ecrit = true;
+    });
+    return xml;
+  }
+  function sectPr(land) {
+    var w = 11906, h = 16838;
+    return '<w:sectPr><w:pgSz w:w="' + (land ? h : w) + '" w:h="' + (land ? w : h) + '"' + (land ? ' w:orient="landscape"' : "") + '/><w:pgMar w:top="340" w:right="453" w:bottom="283" w:left="453" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
+  }
+  function suivant() {
+    return section(pages[i]).then(function (s) {
+      i++;
+      corps += s.xml;
+      if (i < pages.length) {
+        corps += cale(20, false, sectPr(s.land));
+        return suivant();
+      }
+      corps += cale(20) + sectPr(s.land);
+    });
+  }
+  return suivant().then(function () {
+    var T = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    var R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    var fichiers = [
+      ["[Content_Types].xml", T + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+      ["_rels/.rels", T + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ["word/document.xml", T + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="' + R + '" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>' + corps + "</w:body></w:document>"],
+      ["word/_rels/document.xml.rels", T + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + images.map(function (m, k) { return '<Relationship Id="img' + (k + 1) + '" Type="' + R + '/image" Target="media/' + m.nom + '"/>'; }).join("") + "</Relationships>"]
+    ].map(function (q) { return [q[0], new Blob([q[1]])]; }).concat(images.map(function (m) { return ["word/media/" + m.nom, m.blob]; }));
+    return faireZip(fichiers);
+  }).then(function (z) {
+    return new Blob([z], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  });
+}
+function dl(pages, fmtF, nom) {
+  if (fmtF === "doc") {
+    versDocx(pages).then(function (b) {
+      sauver(b, nom + ".docx");
+    })["catch"](function (e) {
+      alert("Export Word impossible : " + e.message);
+    });
+    return;
+  }
+  if (fmtF === "html") pages = pages.map(function (p) {
     return _objectSpread(_objectSpread({}, p), {}, {
       html: p.html.replace(/font-size:([\d.]+)pt/g, function (m, v) {
         return "font-size:".concat(Math.max(Number(v), PRN.t), "pt");
@@ -2000,7 +2365,7 @@ function dl(pages, fmtF, nom) {
       return p.land;
     }),
     ms = fmtF === "doc" ? ' xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"' : "";
-  var doc = "<!DOCTYPE html><html".concat(ms, "><head><meta charset=\"utf-8\"><style>@page{size:A4 ").concat(land ? "landscape" : "portrait", ";margin:10mm 12mm}@page S{size:").concat(land ? "297mm 210mm" : "210mm 297mm", ";margin:10mm 12mm}div.S{page:S}").concat(BPS, "body,td,th,div,span,p{font-family:").concat(POLICES[PRN.f], ";}body,td,th{font-size:").concat(PRN.t, "pt;}</style></head><body><div class=\"S\">").concat(pages.map(function (p) {
+  var doc = "<!DOCTYPE html><html".concat(ms, "><head><meta charset=\"utf-8\"><style>@page{size:A4 ").concat(land ? "landscape" : "portrait", ";margin:10mm 12mm}@page S{size:").concat(land ? "297mm 210mm" : "210mm 297mm", ";margin:10mm 12mm}div.S{page:S}").concat(BPS, "body,td,th,div,span,p{font-family:").concat(POLICES[PRN.f], ";}body,td,th{font-size:").concat(fmtF === "doc" ? 10 : PRN.t, "pt;}table{border-collapse:collapse;}td,th{padding:0 2pt;line-height:1;}td{white-space:nowrap;height:auto;}.reg td,.reg th{font-size:7.5pt;padding:0 1pt;}p,div,td p,th p{margin:0;mso-para-margin:0;}</style></head><body><div class=\"S\">").concat(pages.map(function (p) {
     return p.html;
   }).join('<br style="page-break-before:always">').replace(/<table(?! width="100%")/g, '<table border="1" width="100%" cellspacing="0"').replace(/height:(\d+)px/g, function (m, h) {
     return m;
@@ -2028,7 +2393,7 @@ function imagesFiche(_x6) {
 }
 function _imagesFiche() {
   _imagesFiche = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee25(page) {
-    var mm, W, H, marge, utile, f, d, w, st, boite, z, total, forces, coupes, interdits, tables, tranches, s, tete, _loop8, xml, K, images, dessin, _i4, _tranches, t, c, g, y, h, bin;
+    var mm, W, H, marge, utile, f, d, w, st, boite, z, total, forces, coupes, interdits, tables, tranches, s, tete, _loop8, xml, K, images, dessin, _i4, _tranches, t, c, g, y, h, jeu, bin;
     return _regeneratorRuntime().wrap(function _callee25$(_context26) {
       while (1) switch (_context26.prev = _context26.next) {
         case 0:
@@ -2057,6 +2422,16 @@ function _imagesFiche() {
           st = d.createElement("style");
           st.textContent = "html,body{width:".concat(W, "px;background:#fff;color:#000}");
           d.head.appendChild(st);
+          // réserve blanche sous chaque mois du registre, pour les noms dessinés plus bas que mesuré
+          d.querySelectorAll(".unepage").forEach(function (m) {
+            m.style.paddingBottom = "24px";
+            var k = parseFloat(m.style.zoom) || 1,
+              n = 0;
+            while (m.getBoundingClientRect().height > utile - 4 && n++ < 8) {
+              k *= .97;
+              m.style.zoom = k;
+            }
+          });
           boite = function boite(e) {
             return e.getBoundingClientRect();
           }, z = d.querySelector(".cadre"), total = Math.ceil(boite(z).bottom);
@@ -2098,10 +2473,10 @@ function _imagesFiche() {
                   if (fin === undefined) {
                     if (total <= lim + 2) fin = total;else {
                       ok = coupes.filter(function (y) {
-                        return y > s + 40 && y <= lim && !interdits.some(function (_ref151) {
-                          var _ref152 = _slicedToArray(_ref151, 2),
-                            a = _ref152[0],
-                            b = _ref152[1];
+                        return y > s + 40 && y <= lim && !interdits.some(function (_ref153) {
+                          var _ref154 = _slicedToArray(_ref153, 2),
+                            a = _ref154[0],
+                            b = _ref154[1];
                           return y > a + 1 && y < b - 1;
                         });
                       });
@@ -2123,25 +2498,25 @@ function _imagesFiche() {
               }
             }, _loop8);
           });
-        case 19:
+        case 20:
           if (!(s < total - 2 && tranches.length < 200)) {
-            _context26.next = 23;
+            _context26.next = 24;
             break;
           }
-          return _context26.delegateYield(_loop8(), "t0", 21);
-        case 21:
-          _context26.next = 19;
+          return _context26.delegateYield(_loop8(), "t0", 22);
+        case 22:
+          _context26.next = 20;
           break;
-        case 23:
+        case 24:
           xml = new XMLSerializer().serializeToString(d.documentElement), K = 2, images = [];
           dessin = /*#__PURE__*/function () {
-            var _ref150 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee24(g, haut, h, y) {
+            var _ref152 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee24(g, haut, h, y) {
               var img;
               return _regeneratorRuntime().wrap(function _callee24$(_context24) {
                 while (1) switch (_context24.prev = _context24.next) {
                   case 0:
                     img = new Image();
-                    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"".concat(W * K, "\" height=\"").concat(Math.ceil(h * K), "\" viewBox=\"0 ").concat(haut, " ").concat(W, " ").concat(h, "\"><foreignObject x=\"0\" y=\"0\" width=\"").concat(W, "\" height=\"").concat(total + 20, "\">").concat(xml, "</foreignObject></svg>"));
+                    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"".concat(W * K, "\" height=\"").concat(Math.ceil(h * K), "\" viewBox=\"0 ").concat(haut, " ").concat(W, " ").concat(h, "\"><foreignObject x=\"0\" y=\"0\" width=\"").concat(W, "\" height=\"").concat(total + 120, "\">").concat(xml, "</foreignObject></svg>"));
                     _context24.next = 4;
                     return img.decode();
                   case 4:
@@ -2153,13 +2528,13 @@ function _imagesFiche() {
               }, _callee24);
             }));
             return function dessin(_x22, _x23, _x24, _x25) {
-              return _ref150.apply(this, arguments);
+              return _ref152.apply(this, arguments);
             };
           }();
           _i4 = 0, _tranches = tranches;
-        case 26:
+        case 27:
           if (!(_i4 < _tranches.length)) {
-            _context26.next = 47;
+            _context26.next = 49;
             break;
           }
           t = _tranches[_i4];
@@ -2171,18 +2546,19 @@ function _imagesFiche() {
           g.fillRect(0, 0, c.width, c.height);
           y = marge;
           if (!t.tete) {
-            _context26.next = 40;
+            _context26.next = 41;
             break;
           }
           h = t.tete.tb - t.tete.th;
-          _context26.next = 39;
+          _context26.next = 40;
           return dessin(g, t.tete.th, h, y);
-        case 39:
-          y += h;
         case 40:
-          _context26.next = 42;
-          return dessin(g, t.s, Math.max(1, t.fin - t.s), y);
-        case 42:
+          y += h;
+        case 41:
+          jeu = t.fin >= total - 1 ? Math.max(0, Math.min(80, H - y - (t.fin - t.s))) : 0; // dernière tranche : réserve si le texte est dessiné plus bas que mesuré
+          _context26.next = 44;
+          return dessin(g, t.s, Math.max(1, t.fin - t.s) + jeu, y);
+        case 44:
           bin = atob(c.toDataURL("image/jpeg", .88).split(",")[1]);
           images.push({
             data: Uint8Array.from(bin, function (x) {
@@ -2192,22 +2568,22 @@ function _imagesFiche() {
             h: c.height,
             land: page.land
           });
-        case 44:
+        case 46:
           _i4++;
-          _context26.next = 26;
+          _context26.next = 27;
           break;
-        case 47:
+        case 49:
           return _context26.abrupt("return", images);
-        case 48:
-          _context26.prev = 48;
+        case 50:
+          _context26.prev = 50;
           f.remove();
           delete window.__fichePrete;
-          return _context26.finish(48);
-        case 52:
+          return _context26.finish(50);
+        case 54:
         case "end":
           return _context26.stop();
       }
-    }, _callee25, null, [[4,, 48, 52]]);
+    }, _callee25, null, [[4,, 50, 54]]);
   }));
   return _imagesFiche.apply(this, arguments);
 }
@@ -2334,10 +2710,10 @@ function _faireZip() {
             for (var _len = arguments.length, v = new Array(_len), _key = 0; _key < _len; _key++) {
               v[_key] = arguments[_key];
             }
-            v.forEach(function (_ref153) {
-              var _ref154 = _slicedToArray(_ref153, 2),
-                x = _ref154[0],
-                n = _ref154[1];
+            v.forEach(function (_ref155) {
+              var _ref156 = _slicedToArray(_ref155, 2),
+                x = _ref156[0],
+                n = _ref156[1];
               for (var i = 0; i < n; i++) b.push(x >>> 8 * i & 255);
             });
             return new Uint8Array(b);
@@ -2520,7 +2896,7 @@ function bStat(st) {
     f = st.f,
     t = st.t;
   var v = [g.ins, f.ins, t.ins, g.comp, f.comp, t.comp, g.nComp, f.nComp, t.nComp, g.avec, f.avec, t.avec, g.sans, f.sans, t.sans];
-  return "<div style=\"margin-top:14px\"><div style=\"text-align:center;font-weight:900;font-style:italic;text-decoration:underline;margin-bottom:4px;font-size:11pt\">TABLEAU STATISTIQUE</div><table style=\"font-size:9pt\"><thead><tr><th colspan=\"3\">Inscrits</th><th colspan=\"3\">Ont Composé</th><th colspan=\"3\">N'ont pas composé</th><th colspan=\"3\">Ont la moyenne</th><th colspan=\"3\">N'ont pas la moyenne</th><th colspan=\"2\">Pourcentage des admis</th></tr><tr>".concat(["G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "Total", "Filles"].map(function (x) {
+  return "<div style=\"margin-top:14px;break-inside:avoid;page-break-inside:avoid\"><div style=\"text-align:center;font-weight:900;font-style:italic;text-decoration:underline;margin-bottom:4px;font-size:11pt\">TABLEAU STATISTIQUE</div><table style=\"font-size:9pt\"><thead><tr><th colspan=\"3\">Inscrits</th><th colspan=\"3\">Ont Composé</th><th colspan=\"3\">N'ont pas composé</th><th colspan=\"3\">Ont la moyenne</th><th colspan=\"3\">N'ont pas la moyenne</th><th colspan=\"2\">Pourcentage des admis</th></tr><tr>".concat(["G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "Total", "Filles"].map(function (x) {
     return "<th>".concat(x, "</th>");
   }).join(""), "</tr></thead><tbody><tr>").concat(v.map(function (x) {
     return t.ins ? x : "";
@@ -4021,8 +4397,24 @@ var sansDoublon = function sansDoublon(cd, n, eleves) {
     return e;
   });
 };
+// ═══ FORMAT OBLIGATOIRE : 2 lettres MAJUSCULES suivies de 9 chiffres (ex. MG210014537) ═══
+// Renvoie la raison du rejet, ou "" si le matricule est conforme ou vide. Les espaces sont ignorés.
+function raisonMat(m) {
+  var s = String(m || "").replace(/\s+/g, "");
+  if (!s || /^[A-Z]{2}[0-9]{9}$/.test(s)) return "";
+  if (!/^[A-Za-z]{2}/.test(s)) return "il doit commencer par 2 lettres";
+  if (!/^[A-Z]{2}/.test(s)) return "les 2 premières lettres doivent être en majuscules";
+  var r = s.slice(2), x = r.match(/[^0-9]/);
+  if (x) return "après les 2 lettres, seuls des chiffres sont admis (« " + x[0] + " » trouvé)";
+  return "il faut exactement 9 chiffres après les lettres (" + r.length + " trouvé" + (r.length > 1 ? "s" : "") + ")";
+}
+function texteRejet(m) {
+  return "Matricule « " + String(m).trim() + " » rejeté : " + raisonMat(m);
+}
 var refusMat = function refusMat(id) {
   return function (m) {
+    if (raisonMat(m)) return texteRejet(m) + ".";
+    m = cleMat(m);
     var q = m && chercheMat(m, id);
     return q ? "Matricule ".concat(m, " refusé : il appartient déjà à ").concat(q, ".") : "";
   };
@@ -4032,6 +4424,43 @@ var refusMat = function refusMat(id) {
 var mots = function mots(t) {
   return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z]+/g, " ").trim().split(" ").sort().join(" ");
 };
+// Fichier texte ou CSV : UTF-8, sinon l'encodage d'Excel et de Windows (accents conservés)
+function texteFichier(file) {
+  return file.arrayBuffer().then(function (b) {
+    var o = new Uint8Array(b);
+    if (o[0] === 255 && o[1] === 254) return new TextDecoder("utf-16le").decode(b);
+    try {
+      return new TextDecoder("utf-8", {
+        fatal: true
+      }).decode(b);
+    } catch (e) {
+      return new TextDecoder("windows-1252").decode(b);
+    }
+  });
+}
+// La virgule ne sépare les colonnes que si le fichier n'a ni point-virgule ni tabulation : 7,5 reste une seule note
+function decouperTexte(t) {
+  var virgule = !/[\t;]/.test(t);
+  return t.split(/\r?\n/).map(function (l) {
+    var cases = [],
+      v = "",
+      guillemets = false;
+    for (var i = 0; i < l.length; i++) {
+      var c = l[i];
+      if (guillemets) {
+        if (c !== '"') v += c;else if (l[i + 1] === '"') v += l[++i];else guillemets = false;
+      } else if (c === '"' && !v.trim()) {
+        v = "";
+        guillemets = true;
+      } else if (c === "\t" || c === ";" || virgule && c === ",") {
+        cases.push(v.trim());
+        v = "";
+      } else v += c;
+    }
+    cases.push(v.trim());
+    return cases;
+  });
+}
 function lireLignes(_x11) {
   return _lireLignes.apply(this, arguments);
 }
@@ -4103,7 +4532,7 @@ function _lireLignes() {
           return _context30.abrupt("return", (0, _context30.t2)(_context30.t6));
         case 24:
           _context30.next = 26;
-          return file.text();
+          return texteFichier(file);
         case 26:
           t = _context30.sent;
           if (!/<(table|html)/i.test(t)) {
@@ -4118,11 +4547,7 @@ function _lireLignes() {
           }
           throw new Error("Format non pris en charge. Enregistrez le document en .xlsx, .docx ou .csv.");
         case 31:
-          return _context30.abrupt("return", t.split(/\r?\n/).map(function (l) {
-            return l.split(/\t|;|,/).map(function (x) {
-              return x.replace(/^"|"$/g, "").trim();
-            });
-          }));
+          return _context30.abrupt("return", decouperTexte(t));
         case 32:
         case "end":
           return _context30.stop();
@@ -4171,7 +4596,7 @@ function extraire(lignes) {
           return x !== mat && !/\d/.test(x) && !/^[MFG]$/i.test(x);
         }).join(" ");
       }
-      if (/\d/.test(mat)) res.push({
+      if (iM >= 0 ? mat.trim() : /\d/.test(mat)) res.push({
         mat: mat.trim(),
         nom: nom.trim()
       });
@@ -4201,14 +4626,40 @@ function associer(lus, eleves) {
     }));
   var ok = [],
     non = [],
-    vus = new Set();
+    proches = [],
+    vus = new Set(),
+    nommes = new Set(lus.map(function (l) {
+      return mots(l.nom);
+    }));
   lus.forEach(function (l, i) {
+    // rejet avant tout ; la position « i » reste occupée pour ne pas décaler les élèves suivants
+    if (raisonMat(l.mat)) {
+      non.push(_objectSpread(_objectSpread({}, l), {}, {
+        nom: l.nom || (ordre && libres[i] ? libres[i].prenom + " " + libres[i].nom : ""),
+        motif: "rejeté : " + raisonMat(l.mat)
+      }));
+      return;
+    }
+    l = _objectSpread(_objectSpread({}, l), {}, { mat: cleMat(l.mat) });
     var c = ordre ? [libres[i]].filter(function (x) {
       return x;
     }) : eleves.filter(function (e) {
       return mots(e.prenom + " " + e.nom) === mots(l.nom);
     });
     var e = c[0];
+    if (!ordre && !c.length) {
+      var cands = elevesProches(l.nom, eleves, nommes),
+        detenteur = chercheMat(l.mat);
+      if (cands.length && !pris.has(l.mat) && (!detenteur || cands.some(function (k) {
+        return !chercheMat(l.mat, k.id);
+      }))) {
+        proches.push(_objectSpread(_objectSpread({}, l), {}, {
+          cands: cands,
+          choix: ""
+        }));
+        return;
+      }
+    }
     if (e && e.matricule === l.mat) return;
     var autre = chercheMat(l.mat, e && e.id);
     var motif = autre && c.length < 2 ? "matricule déjà utilisé par " + autre : c.length === 0 ? "élève introuvable" : c.length > 1 ? "plusieurs élèves portent ce nom" : pris.has(l.mat) || vus.has(e.id) ? "matricule ou élève en double" : "";
@@ -4226,6 +4677,7 @@ function associer(lus, eleves) {
   return {
     ok: ok,
     non: non,
+    proches: proches,
     ordre: ordre
   };
 }
@@ -4355,13 +4807,13 @@ function ImportMat(_ref58) {
         _l$split$map2$3 = _l$split$map2[2],
         nom = _l$split$map2$3 === void 0 ? "" : _l$split$map2$3;
       return {
-        mat: mat.replace(/\s+/g, "").toUpperCase(),
+        mat: mat.replace(/\s+/g, ""),
         prenom: prenom,
         famille: nom,
         nom: (prenom + " " + nom).trim()
       };
     }).filter(function (x) {
-      return /\d/.test(x.mat);
+      return x.mat;
     });
     if (!lus.length) {
       setErr("Aucune ligne avec un matricule. Format : Matricule;Prénoms;Nom");
@@ -4461,7 +4913,7 @@ function ImportMat(_ref58) {
     style: {
       fontSize: 12
     }
-  }, "Matricule;Prénoms;Nom. Les lignes commençant par # sont ignorées : corrigez-les et retirez le #."), err && /*#__PURE__*/React.createElement("p", {
+  }, "Matricule;Prénoms;Nom. Les lignes commençant par # sont ignorées : corrigez-les et retirez le #. Comparez chaque chiffre au document : une photo peut être mal lue, surtout une écriture à la main."), err && /*#__PURE__*/React.createElement("p", {
     role: "alert",
     style: {
       color: "#c00",
@@ -4520,7 +4972,20 @@ function ImportMat(_ref58) {
     style: {
       fontSize: 12
     }
-  }, r.ok.length, " matricule(s) à enregistrer"), r.ok.map(function (x) {
+  }, aEcrire(r).length, " matricule(s) à enregistrer"), r.proches.map(function (p, i) {
+    return React.createElement("div", { key: "p" + i, style: { fontSize: 12 } }, "Lu : " + p.nom + " · " + p.mat, React.createElement(ChoixProche, {
+      nom: p.nom,
+      cands: p.cands,
+      value: p.choix,
+      onChange: function (v) {
+        return setR(_objectSpread(_objectSpread({}, r), {}, {
+          proches: r.proches.map(function (q, j) {
+            return j === i ? _objectSpread(_objectSpread({}, q), {}, { choix: v }) : q;
+          })
+        }));
+      }
+    }), p.cands.some(function (c) { return c.id === p.choix && c.matricule && c.matricule !== p.mat; }) && React.createElement("div", { style: { color: "#c05a00" } }, "Son matricule actuel sera remplacé."));
+  }), r.ok.map(function (x) {
     return /*#__PURE__*/React.createElement("div", {
       key: x.e.id,
       style: {
@@ -4540,7 +5005,9 @@ function ImportMat(_ref58) {
   })), function () {
     var nv = r.non.filter(function (x) {
       return x.motif === "élève introuvable" && x.prenom && x.famille;
-    });
+    }).concat(r.proches.filter(function (x) {
+      return x.choix === "new" && x.prenom && x.famille && !chercheMat(x.mat);
+    }));
     return nv.length > 0 && /*#__PURE__*/React.createElement("button", {
       className: "ab",
       style: {
@@ -4557,7 +5024,7 @@ function ImportMat(_ref58) {
             mat: x.mat
           };
         }));
-        r.ok.forEach(function (x) {
+        aEcrire(r).forEach(function (x) {
           return uEl(x.e.id, "matricule", x.mat);
         });
         setR(null);
@@ -4579,19 +5046,34 @@ function ImportMat(_ref58) {
     }
   }, "Annuler"), /*#__PURE__*/React.createElement("button", {
     className: "ab",
-    disabled: !r.ok.length,
+    disabled: !aEcrire(r).length,
     style: {
       flex: 2,
       background: "#1a3a2a",
       color: "#fff"
     },
     onClick: function onClick() {
-      r.ok.forEach(function (x) {
+      aEcrire(r).forEach(function (x) {
         return uEl(x.e.id, "matricule", x.mat);
       });
       setR(null);
     }
   }, "Enregistrer les matricules")))));
+}
+// Matricules à écrire : correspondances exactes puis noms proches confirmés (sans doublon)
+function aEcrire(r) {
+  var ids = new Set(r.ok.map(function (x) { return x.e.id; })),
+    mats = new Set(r.ok.map(function (x) { return x.mat; })),
+    res = r.ok.slice();
+  r.proches.forEach(function (p) {
+    var e = p.cands.find(function (c) { return c.id === p.choix; });
+    if (e && !ids.has(e.id) && !mats.has(p.mat) && e.matricule !== p.mat && !chercheMat(p.mat, e.id)) {
+      ids.add(e.id);
+      mats.add(p.mat);
+      res.push({ e: e, mat: p.mat });
+    }
+  });
+  return res;
 }
 // ═══ IMPORT D'UNE LISTE D'ÉLÈVES : N°, Matricule, Prénoms, Nom (Sexe facultatif) ═══
 // Informations facultatives d'une liste : [clé, titre de colonne reconnu]
@@ -4733,6 +5215,53 @@ function extraireListe(lignes) {
   return res;
 }
 // Écarte les doublons ; un élève déjà saisi sans matricule reçoit celui de la liste
+// ═══ NOMS PROCHES (nom mal lu ou mal tapé) : on demande toujours, on ne fusionne jamais seul ═══
+function distanceMot(a, b) {
+  var p = [], i, j;
+  for (j = 0; j <= b.length; j++) p[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    var d = p[0];
+    p[0] = i;
+    for (j = 1; j <= b.length; j++) {
+      var t = p[j];
+      p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1));
+      d = t;
+    }
+  }
+  return p[b.length];
+}
+function nomsProches(a, b) {
+  var x = mots(a).split(" "), y = mots(b).split(" ");
+  if (x.length < 2 || x.length !== y.length || x.join(" ") === y.join(" ")) return false;
+  var max = x.join("").length >= 12 ? 2 : 1, total = 0;
+  for (var i = 0; i < x.length; i++) {
+    var k = 0, m = 99;
+    y.forEach(function (v, j) {
+      var d = distanceMot(x[i], v);
+      if (d < m) { m = d; k = j; }
+    });
+    if (m > 1 || m && x[i].length < 3) return false;
+    total += m;
+    y.splice(k, 1);
+  }
+  return total <= max;
+}
+// Élèves ressemblants, sauf ceux que le document nomme déjà exactement
+function elevesProches(nom, eleves, nommes) {
+  return eleves.filter(function (e) {
+    return !nommes.has(mots(e.prenom + " " + e.nom)) && nomsProches(nom, e.prenom + " " + e.nom);
+  });
+}
+function ChoixProche(props) {
+  return React.createElement("select", {
+    "aria-label": "Confirmer " + props.nom,
+    value: props.value || "",
+    onChange: function (e) { props.onChange(e.target.value); },
+    style: { display: "block", maxWidth: "100%", border: "2px solid #c05a00", margin: "2px 0 6px" }
+  }, React.createElement("option", { value: "" }, "À confirmer : voulez-vous dire… ?"), props.cands.map(function (e) {
+    return React.createElement("option", { key: e.id, value: e.id }, "Oui, c'est " + e.prenom + " " + e.nom + (e.matricule ? " (" + e.matricule + ")" : ""));
+  }), React.createElement("option", { value: "new" }, "Non, c'est un autre élève (à inscrire)"));
+}
 function preparer(lus, eleves) {
   var connus = eleves.filter(function (e) {
     return e.prenom || e.nom;
@@ -4744,9 +5273,13 @@ function preparer(lus, eleves) {
       fiche: e
     };
   });
+  var nommes = new Set(lus.map(function (l) {
+    return mots(l.prenom + " " + l.nom);
+  }));
   return lus.map(function (l) {
     l = _objectSpread(_objectSpread({}, l), {}, {
-      mat: cleMat(l.mat)
+      mat: raisonMat(l.mat) ? "" : cleMat(l.mat),
+      rejet: raisonMat(l.mat) ? texteRejet(l.mat) : ""
     });
     var n = mots(l.prenom + " " + l.nom);
     var etat = "nouveau",
@@ -4773,6 +5306,13 @@ function preparer(lus, eleves) {
         });
         meme.id = null;
       } else etat = "déjà présent";
+    } else if (elevesProches(l.prenom + " " + l.nom, eleves, nommes).some(function (e) {
+      return !e.matricule || !l.mat || e.matricule === l.mat;
+    })) {
+      etat = "nom proche à confirmer";
+      l.cands = elevesProches(l.prenom + " " + l.nom, eleves, nommes).filter(function (e) {
+        return !e.matricule || !l.mat || e.matricule === l.mat;
+      });
     } else if (l.mat && (chercheMat(l.mat) || connus.some(function (e) {
       return e.mat === l.mat;
     }))) etat = "matricule déjà utilisé";else if (connus.some(function (e) {
@@ -5068,7 +5608,7 @@ function lireTableau(data) {
 function corrigerMatricules(liste) {
   var forme = /^[A-Z0-9]{2}[0-9OILSBZ]{9}$/,
     net = liste.map(function (m) {
-      return m.replace(/[^A-Z0-9$]/g, "").replace(/\$/g, "S");
+      return m.replace(/[|_\[\]{}().,;:'"]/g, "").replace(/\$/g, "S");
     });
   if (net.filter(function (m) {
     return forme.test(m);
@@ -5114,7 +5654,7 @@ function tableEleves(data) {
   });
   var lignes = t.lignes.map(function (l) {
     return gardes.map(function (i) {
-      return t.titres[i] === "Matricule" ? cleMat(l[i]) : t.titres[i] === "Sexe" ? (l[i].match(/[MF]/i) || [""])[0].toUpperCase() : l[i];
+      return t.titres[i] === "Matricule" ? l[i].replace(/\s+/g, "") : t.titres[i] === "Sexe" ? (l[i].match(/[MF]/i) || [""])[0].toUpperCase() : l[i];
     });
   }).filter(function (l) {
     return l.some(function (v, j) {
@@ -5773,11 +6313,11 @@ function parOrdre(lignes, types, eleves, debut, remplacer) {
       }
       if (k === "mat") {
         k = "matricule";
-        v = cleMat(v);
-        if (!/\d/.test(v)) {
-          notes.push("« ".concat(brut, " » n'est pas un matricule"));
+        if (raisonMat(brut)) {
+          notes.push(texteRejet(brut));
           return;
         }
+        v = cleMat(v);
         var autre = chercheMat(v, e && e.id);
         if (autre || vus.has(v)) {
           notes.push("matricule ".concat(v, " déjà utilisé").concat(autre ? " par " + autre : " dans le collage"));
@@ -6250,6 +6790,8 @@ function ImportListe(_ref82) {
       maxWidth: 640
     }
   }, /*#__PURE__*/React.createElement("b", null, "Vérifiez la liste : ", nv.length, " ligne(s) à enregistrer"), r.some(function (x) {
+    return x.cands && !x.choix;
+  }) && React.createElement("p", { role: "status", style: { color: "#c05a00", fontSize: 12, fontWeight: 700 } }, "Des noms ressemblent à des élèves de la classe. Sans réponse, ces lignes ne sont pas enregistrées."), r.some(function (x) {
     return x.etat === "nouveau" && !x.sexe;
   }) && /*#__PURE__*/React.createElement("p", {
     style: {
@@ -6271,7 +6813,7 @@ function ImportListe(_ref82) {
     return /*#__PURE__*/React.createElement("tr", {
       key: i,
       style: {
-        opacity: x.etat === "nouveau" || x.id ? 1 : .5
+        opacity: x.etat === "nouveau" || x.id || x.cands && !x.choix ? 1 : .5
       }
     }, /*#__PURE__*/React.createElement("td", {
       style: c
@@ -6297,7 +6839,12 @@ function ImportListe(_ref82) {
       value: ""
     }, "?"), /*#__PURE__*/React.createElement("option", null, "M"), /*#__PURE__*/React.createElement("option", null, "F"))), /*#__PURE__*/React.createElement("td", {
       style: c
-    }, x.etat, (x.etat === "homonyme à confirmer" || x.confirme) && /*#__PURE__*/React.createElement("label", {
+    }, x.etat, x.rejet && React.createElement("div", { style: { color: "#b3261e", fontWeight: 700 } }, x.rejet), x.cands && React.createElement(ChoixProche, {
+      nom: x.prenom + " " + x.nom,
+      cands: x.cands,
+      value: x.choix,
+      onChange: function (v) { return setR(repondreProche(r, i, v)); }
+    }), (x.etat === "homonyme à confirmer" || x.confirme) && /*#__PURE__*/React.createElement("label", {
       style: {
         display: "block"
       }
@@ -6345,6 +6892,24 @@ function ImportListe(_ref82) {
       setR(null);
     }
   }, "Ajouter à la classe")))));
+}
+function repondreProche(lignes, i, v) {
+  return lignes.map(function (y, j) {
+    if (j !== i) return y;
+    var r = _objectSpread(_objectSpread({}, y), {}, { choix: v, id: null, etat: "nom proche à confirmer" });
+    var e = y.cands.find(function (c) { return c.id === v; });
+    if (v === "new") {
+      r.etat = y.mat && chercheMat(y.mat) ? "matricule déjà utilisé" : "nouveau";
+    } else if (e) {
+      var pris = lignes.some(function (z, k) { return k !== i && (z.id === v || z.choix === v); });
+      var ajout = y.mat && !e.matricule && !chercheMat(y.mat, e.id);
+      var vide = Object.keys(y.infos || {}).some(function (k) { return !e[k]; });
+      if (pris) r.etat = "élève en double";
+      else if (ajout || vide) { r.id = v; r.etat = ajout ? "matricule ajouté" : "cases vides complétées"; }
+      else r.etat = "déjà présent";
+    }
+    return r;
+  });
 }
 // Écriture uniforme des fiches : majuscules, espaces simples, matricule et téléphone sans séparateurs
 function uniformiser(e) {
@@ -6724,7 +7289,7 @@ function FormInscription(_ref95) {
     }, l, /*#__PURE__*/React.createElement("input", {
       style: st,
       type: type,
-      autoCapitalize: k === "nom" ? "characters" : k === "prenom" ? "words" : undefined,
+      autoCapitalize: k === "nom" || k === "matricule" ? "characters" : k === "prenom" ? "words" : undefined,
       value: f[k],
       onChange: maj(k)
     }));
@@ -6918,6 +7483,13 @@ function ListeTab(_ref96) {
     }, "Matricules en double à corriger : ", d.map(function (e) {
       return "".concat(e.matricule, " (").concat(e.prenom, " ").concat(e.nom, ")");
     }).join(", "));
+  }(), function () {
+    var d = eleves.filter(function (e) {
+      return raisonMat(e.matricule);
+    });
+    return d.length > 0 && React.createElement("div", { role: "alert", style: { color: "#b3261e", fontSize: 12, marginBottom: 8 } }, React.createElement("b", null, "Matricules non conformes à corriger :"), d.map(function (e) {
+      return React.createElement("div", { key: e.id }, e.prenom + " " + e.nom + " : " + texteRejet(e.matricule));
+    }));
   }(), /*#__PURE__*/React.createElement(Groupe, {
     titre: "📥 Importer"
   }, imp, /*#__PURE__*/React.createElement(ImportMat, {
@@ -6999,6 +7571,7 @@ function ListeTab(_ref96) {
     }, /*#__PURE__*/React.createElement(Champ, {
       className: "ii",
       "data-nom": "Matricule",
+      autoCapitalize: "characters",
       "aria-label": "Matricule",
       style: {
         minWidth: 80
@@ -7006,7 +7579,7 @@ function ListeTab(_ref96) {
       value: e.matricule,
       valide: refusMat(e.id),
       onCommit: function onCommit(v) {
-        return uEl(e.id, "matricule", cleMat(v));
+        return uEl(e.id, "matricule", v);
       }
     })), /*#__PURE__*/React.createElement("td", {
       className: "fx",
@@ -9153,7 +9726,11 @@ function preparerNotes(txt, eleves, cols) {
   var ok = [],
     non = [],
     nouveaux = [],
-    vus = new Set();
+    proches = [],
+    vus = new Set(),
+    nommes = new Set(txt.split(/\r?\n/).map(function (l) {
+      return mots(l.split(";")[0]);
+    }));
   txt.split(/\r?\n/).map(function (l) {
     return l.trim();
   }).filter(function (l) {
@@ -9172,6 +9749,23 @@ function preparerNotes(txt, eleves, cols) {
         return x === "" || x === "-" || /^\d{1,2}(\.\d{1,2})?$/.test(x) && Number(x) <= BAREME;
       }),
       m = nom.split(/\s+/);
+    var cands = !c.length && bonnes ? elevesProches(nom, eleves, nommes) : [];
+    if (cands.length) {
+      proches.push({
+        l: l,
+        lu: nom,
+        cands: cands,
+        choix: "",
+        prenom: m.slice(0, -1).join(" "),
+        nom: m[m.length - 1],
+        notes: cols.map(function (k, i) {
+          return [k, v[i]];
+        }).filter(function (x) {
+          return x[1] !== "" && x[1] !== "-";
+        })
+      });
+      return;
+    }
     if (!c.length && m.length > 1 && bonnes && !vus.has(mots(nom))) {
       vus.add(mots(nom));
       nouveaux.push({
@@ -9206,7 +9800,8 @@ function preparerNotes(txt, eleves, cols) {
   return {
     ok: ok,
     non: non,
-    nouveaux: nouveaux
+    nouveaux: nouveaux,
+    proches: proches
   };
 }
 // ═══ NOTES DEPUIS UN DOCUMENT (Excel, Word, CSV, texte) ═══
@@ -9246,7 +9841,7 @@ function _grilleNotes() {
           break;
         case 14:
           _context34.next = 16;
-          return file.text();
+          return texteFichier(file);
         case 16:
           _context34.t0 = _context34.sent;
         case 17:
@@ -9366,6 +9961,20 @@ function notesDocument(lignes, eleves, cols) {
   return lignesNotes(lignes.map(function (l) {
     return l.join(" ");
   }).join("\n"), eleves, cols.length);
+}
+// Notes à écrire et élèves à inscrire, après les réponses sur les noms proches
+function notesAEcrire(r, inscrit) {
+  var ids = new Set(r.ok.map(function (x) { return x.e.id; })),
+    ok = r.ok.slice(),
+    nv = inscrit ? r.nouveaux.slice() : [];
+  r.proches.forEach(function (p) {
+    var e = p.cands.find(function (c) { return c.id === p.choix; });
+    if (e && !ids.has(e.id)) {
+      ids.add(e.id);
+      ok.push({ e: e, notes: p.notes });
+    } else if (p.choix === "new") nv.push(p);
+  });
+  return { ok: ok, nv: nv };
 }
 function PhotoNotes(_ref120) {
   var eleves = _ref120.eleves,
@@ -9600,7 +10209,23 @@ function PhotoNotes(_ref120) {
     className: "mb"
   }, /*#__PURE__*/React.createElement("div", {
     className: "mo"
-  }, /*#__PURE__*/React.createElement("b", null, r.ok.length, " élève(s) à noter, ", tri, " trimestre"), r.ok.map(function (x) {
+  }, /*#__PURE__*/React.createElement("b", null, notesAEcrire(r, inscrit).ok.length, " élève(s) à noter, ", tri, " trimestre"), r.proches.map(function (p, i) {
+    return React.createElement("div", { key: "p" + i, style: { fontSize: 12, marginTop: 6 } }, "Lu : " + p.lu + " : " + p.notes.map(function (n) { return n.join(" "); }).join(", "), React.createElement(ChoixProche, {
+      nom: p.lu,
+      cands: p.cands,
+      value: p.choix,
+      onChange: function (v) {
+        return setR(_objectSpread(_objectSpread({}, r), {}, {
+          proches: r.proches.map(function (q, j) {
+            return j === i ? _objectSpread(_objectSpread({}, q), {}, { choix: v }) : q;
+          })
+        }));
+      }
+    }), p.cands.some(function (c) {
+      var a = c.id === p.choix && c.notes[tri] || {};
+      return p.notes.some(function (n) { return a[n[0]] !== undefined && a[n[0]] !== "" && String(a[n[0]]) !== n[1]; });
+    }) && React.createElement("div", { style: { color: "#c05a00" } }, "Ses notes actuelles seront remplacées."));
+  }), r.ok.map(function (x) {
     return /*#__PURE__*/React.createElement("div", {
       key: x.e.id,
       style: {
@@ -9661,12 +10286,13 @@ function PhotoNotes(_ref120) {
     }
   }, "Retour"), /*#__PURE__*/React.createElement("button", {
     className: "ab",
-    disabled: !r.ok.length && !(inscrit && r.nouveaux.length),
+    disabled: !notesAEcrire(r, inscrit).ok.length && !notesAEcrire(r, inscrit).nv.length,
     style: _objectSpread(_objectSpread({}, b), {}, {
       flex: 2
     }),
     onClick: function onClick() {
-      r.ok.forEach(function (x) {
+      var fin = notesAEcrire(r, inscrit);
+      fin.ok.forEach(function (x) {
         return x.notes.forEach(function (_ref125) {
           var _ref126 = _slicedToArray(_ref125, 2),
             m = _ref126[0],
@@ -9674,7 +10300,7 @@ function PhotoNotes(_ref120) {
           return uNote(x.e.id, tri, m, v);
         });
       });
-      if (inscrit && r.nouveaux.length) addMany(r.nouveaux.map(function (x) {
+      if (fin.nv.length) addMany(fin.nv.map(function (x) {
         return {
           prenom: x.prenom,
           nom: x.nom,
@@ -10382,13 +11008,14 @@ function MoyMatTab(_ref129) {
     }, e && (isAdmin ? /*#__PURE__*/React.createElement(Champ, {
       className: "ii",
       "data-nom": "Matricule",
+      autoCapitalize: "characters",
       style: {
         minWidth: 70
       },
       value: e.matricule,
       valide: refusMat(e.id),
       onCommit: function onCommit(v) {
-        return uEl(e.id, "matricule", cleMat(v));
+        return uEl(e.id, "matricule", v);
       }
     }) : e.matricule)), /*#__PURE__*/React.createElement("td", {
       style: td
@@ -10962,6 +11589,7 @@ function App() {
     var m = mem.current;
     if (!m.enCours) m.enCours = faireSync().then(function (ok) {
       m.enCours = null;
+      if (ok && !m.attente) setUnsaved(false); // tout est en ligne : le bouton 💾 ne signale plus rien
       if (ok && m.attente) setTimeout(synchroniser, 500);
       return ok;
     });
@@ -11177,7 +11805,7 @@ function App() {
       });
     }, aCl + id + f);
     var m = cleMat(v),
-      refus = refusMat(id)(m);
+      refus = refusMat(id)(v);
     if (refus) {
       window.alert(refus);
       return;
@@ -11618,7 +12246,12 @@ function App() {
     };
     var vus = new Set();
     var refus = 0;
+    var rejets = [];
     lignes = lignes.map(function (x) {
+      if (raisonMat(x.mat)) {
+        rejets.push(texteRejet(x.mat));
+        return _objectSpread(_objectSpread({}, x), {}, { mat: "" });
+      }
       var m = cleMat(x.mat);
       if (m && (vus.has(m) || chercheMat(m, x.id))) {
         refus++;
@@ -11631,6 +12264,7 @@ function App() {
         mat: m
       });
     });
+    if (rejets.length) window.alert(rejets.join("\n"));
     if (refus) window.alert("".concat(refus, " matricule(s) en double non enregistré(s) : complétez-les dans la liste."));
     modifier(function (s) {
       var c = s.classesData[aCl];
@@ -11671,11 +12305,11 @@ function App() {
     notify("".concat(lignes.length, " ligne(s) importée(s) dans ").concat(aCl, "."));
   };
   var inscrire = function inscrire(d) {
+    var refus = refusMat()(d.matricule);
     d = _objectSpread(_objectSpread({}, d), {}, {
       nom: majNom(d.nom),
       matricule: cleMat(d.matricule)
     });
-    var refus = refusMat()(d.matricule);
     if (refus) {
       window.alert(refus);
       return false;
