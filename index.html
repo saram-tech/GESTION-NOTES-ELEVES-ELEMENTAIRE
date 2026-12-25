@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.50.18";
+var APP_VERSION = "2.50.20";
 var APP_BUILD = "25/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -1451,8 +1451,11 @@ var isAd = function isAd(m) {
 function fmt(v) {
   if (v === null || v === undefined || v === "") return "";
   var n = Math.round(Number(v) * 100) / 100;
-  return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
+  return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
 }
+var virg = function virg(v) {
+  return String(v).replace(/(\d)\.(\d)/g, "$1,$2");
+};
 // Barème des appréciations (note sur 10), école élémentaire CP1 à CM2
 var OBS_ABR = false,
   OBS_VIDE = false; // réglés par le panneau En-tête
@@ -2442,7 +2445,7 @@ function _imagesFiche() {
             if (c.breakAfter === "page") forces.push(r.bottom);
             if (c.breakBefore === "page") forces.push(r.top);
             if (c.breakInside === "avoid") {
-              interdits.push([r.top, r.bottom]);
+              interdits.push([r.top, r.bottom + 10]);
               coupes.push(r.top);
             }
             if ((e.tagName === "TD" || e.tagName === "TH") && e.rowSpan > 1) interdits.push([r.top, r.bottom]);
@@ -2936,10 +2939,10 @@ function pSaisie(_ref15) {
       var _e$c$tri2, _e$c$tri3;
       var fw = e.sexe === "F" ? "font-weight:bold" : "";
       var n = e.notes[tri] || {};
-      var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, " ex") : e.rang;
+      var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, "\u00a0ex") : e.rang;
       rows += "<tr style=\"background:".concat(i % 2 === 0 ? "#fff" : "#f9f9f9", "\"><td style=\"text-align:center\">").concat(i + 1, "</td><td style=\"text-align:center;font-weight:700\">").concat(rl, "</td><td style=\"text-align:center\">").concat(esc(e.matricule), "</td><td style=\"").concat(fw, "\">").concat(cap(e.prenom), "</td><td style=\"").concat(fw, "\">").concat(e.nom.toUpperCase(), "</td><td style=\"text-align:center\">").concat(e.sexe, "</td>").concat(mat.map(function (m) {
         var _n$m;
-        return "<td style=\"text-align:center\">".concat((_n$m = n[m]) !== null && _n$m !== void 0 ? _n$m : "", "</td>");
+        return "<td style=\"text-align:center\">".concat((_n$m = n[m]) !== null && _n$m !== void 0 ? virg(_n$m) : "", "</td>");
       }).join(""), "<td style=\"text-align:center;font-weight:700\">").concat(((_e$c$tri2 = e.c[tri]) === null || _e$c$tri2 === void 0 ? void 0 : _e$c$tri2.total) !== null ? fmt(e.c[tri].total) : "", "</td>").concat(TR.map(function (t) {
         var _e$c$t;
         return "<td style=\"text-align:center\">".concat(((_e$c$t = e.c[t]) === null || _e$c$t === void 0 ? void 0 : _e$c$t.moy) !== null ? fmt(e.c[t].moy) : "", "</td>");
@@ -2973,7 +2976,7 @@ function pResultats(_ref16) {
       var _e$c$tri4, _ranked$c$tri, _e$c$tri5;
       var fw = e.sexe === "F" ? "bold" : "normal";
       var m = (_e$c$tri4 = e.c[tri]) === null || _e$c$tri4 === void 0 ? void 0 : _e$c$tri4.moy;
-      var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, " ex") : e.rang;
+      var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, "\u00a0ex") : e.rang;
       var pM = i > 0 ? (_ranked$c$tri = ranked[i - 1].c[tri]) === null || _ranked$c$tri === void 0 ? void 0 : _ranked$c$tri.moy : null;
       var sep = i > 0 && isAd(pM) && !isAd(m) && m !== null;
       rows += "<tr class=\"".concat(sep ? "sep" : "", "\"><td style=\"text-align:center\">").concat(i + 1, "</td><td style=\"text-align:center;font-weight:700\">").concat(rl, "</td>").concat(avecMat ? "<td style=\"text-align:center\">".concat(esc(e.matricule), "</td>") : "", "<td style=\"font-weight:").concat(fw, "\">").concat(cap(e.prenom), "</td><td style=\"font-weight:").concat(fw, "\">").concat(e.nom.toUpperCase(), "</td><td style=\"text-align:center\">").concat(m !== null && ((_e$c$tri5 = e.c[tri]) === null || _e$c$tri5 === void 0 ? void 0 : _e$c$tri5.total) !== null ? fmt(e.c[tri].total) : "", "</td><td style=\"text-align:center;font-weight:700\">").concat(m !== null ? fmt(m) : "", "</td><td style=\"font-size:9pt\">").concat(gObs(m).replace(/ /g, " "), "</td></tr>");
@@ -3002,7 +3005,7 @@ function pAnnuelle(_ref17) {
     ranked.slice(0, nb).forEach(function (e, i) {
       var fw = e.sexe === "F" ? "bold" : "normal";
       var moy = e.c.moyAnn;
-      var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, " ex") : e.rang;
+      var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, "\u00a0ex") : e.rang;
       var pM = i > 0 ? ranked[i - 1].c.moyAnn : null;
       var sep = i > 0 && isAd(pM) && !isAd(moy) && moy !== null;
       rows += "<tr class=\"".concat(sep ? "sep" : "", "\"><td style=\"text-align:center\">").concat(i + 1, "</td><td style=\"text-align:center;font-weight:700\">").concat(rl, "</td><td style=\"text-align:center\">").concat(esc(e.matricule), "</td><td style=\"font-weight:").concat(fw, "\">").concat(cap(e.prenom), "</td><td style=\"font-weight:").concat(fw, "\">").concat(e.nom.toUpperCase(), "</td>").concat(TR.map(function (t) {
@@ -3185,7 +3188,7 @@ function expXls(ranked, header, tri, mat) {
     var _e$c$tri6, _e$c$tri$total, _e$c$tri7, _e$c$1er, _e$c$2ème, _e$c$3ème;
     var n = e.notes[tri] || {};
     var m = (_e$c$tri6 = e.c[tri]) === null || _e$c$tri6 === void 0 ? void 0 : _e$c$tri6.moy;
-    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, " ex") : e.rang;
+    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, "\u00a0ex") : e.rang;
     s += [i + 1, rl, e.matricule || "", cap(e.prenom), e.nom.toUpperCase(), e.sexe].concat(_toConsumableArray(mat.map(function (x) {
       return n[x] || "";
     })), [(_e$c$tri$total = (_e$c$tri7 = e.c[tri]) === null || _e$c$tri7 === void 0 ? void 0 : _e$c$tri7.total) !== null && _e$c$tri$total !== void 0 ? _e$c$tri$total : "", fmt((_e$c$1er = e.c["1er"]) === null || _e$c$1er === void 0 ? void 0 : _e$c$1er.moy), fmt((_e$c$2ème = e.c["2ème"]) === null || _e$c$2ème === void 0 ? void 0 : _e$c$2ème.moy), fmt((_e$c$3ème = e.c["3ème"]) === null || _e$c$3ème === void 0 ? void 0 : _e$c$3ème.moy), fmt(e.c.totalMoy), fmt(e.c.moyAnn), isAd(m) ? "Admis" : "Non admis", gObs(m)]).join(tab) + nl;
@@ -4149,13 +4152,11 @@ function pListe(_ref42) {
     vierge = opts.vierge;
   var rows = lst(eleves, nb, vierge).map(function (e, i) {
     var p = opts.admin && e || {};
-    return "<tr><td>".concat(i + 1, "</td><td>").concat(esc(e === null || e === void 0 ? void 0 : e.matricule), "</td><td>").concat(nomC(e), "</td><td>").concat(e ? e.sexe === "F" ? "F" : "M" : "", "</td>").concat(["naiss", "lieu", "pere", "mere", "tel"].map(function (k) {
+    return "<tr><td>".concat(i + 1, "</td><td>").concat(esc(e === null || e === void 0 ? void 0 : e.matricule), "</td><td>").concat(nomC(e), "</td><td>").concat(e ? e.sexe === "F" ? "F" : "M" : "", "</td>").concat(["naiss", "lieu", "pere", "mere", "dom", "tel"].map(function (k) {
       return "<td>".concat(esc(k === "naiss" ? (p[k] || "").split("-").reverse().join("/") : p[k]), "</td>");
     }).join(""), "</tr>");
   }).join("");
-  oPW("<table width=\"100%\" style=\"width:100%;border-collapse:collapse;font-size:9pt;line-height:1.3\"><tr><td style=\"border:none;width:34%\">MENA<br>IRE/DPE : ".concat(sec(h.ire), "<br>DSEE : ").concat(sec(h.dsee), "<br>EP : ").concat(sec(h.ep), "<br>NIVEAU : ").concat(esc(nivDe(h.classe)), "</td><td style=\"border:none;width:32%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"56\" style=\"width:56px\"></td><td style=\"border:none;width:34%;text-align:center\"><b>RÉPUBLIQUE DE GUINÉE</b><br>").concat(DV, "</td></tr></table><h3 style=\"text-align:center\">LISTE NOMINATIVE — ANNÉE SCOLAIRE ").concat(esc(h.annee), "</h3><table style=\"font-size:9pt\"><thead><tr>").concat(["N°", "Matricule", "Élève", "Sexe", "Date de naissance", "Lieu de naissance", "Père", "Mère", "Téléphone"].map(function (x) {
-    return "<th>".concat(x, "</th>");
-  }).join(""), "</tr></thead><tbody>").concat(rows, "</tbody></table>"), true);
+  oPW("<table width=\"100%\" style=\"width:100%;border-collapse:collapse;font-size:9pt;line-height:1.3\"><tr><td style=\"border:none;width:34%\">MENA<br>IRE/DPE : ".concat(sec(h.ire), "<br>DSEE : ").concat(sec(h.dsee), "<br>EP : ").concat(sec(h.ep), "<br>NIVEAU : ").concat(esc(nivDe(h.classe)), "</td><td style=\"border:none;width:32%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"56\" style=\"width:56px\"></td><td style=\"border:none;width:34%;text-align:center\"><b>RÉPUBLIQUE DE GUINÉE</b><br>").concat(DV, "</td></tr></table><h3 style=\"text-align:center\">LISTE NOMINATIVE — ANNÉE SCOLAIRE ").concat(esc(h.annee), "</h3><table style=\"font-size:9pt\"><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">Matricule</th><th rowspan=\"2\">Élève</th><th rowspan=\"2\">Sexe</th><th colspan=\"2\">Date et lieu de naissance</th><th rowspan=\"2\">Père</th><th rowspan=\"2\">Mère</th><th colspan=\"2\">(Tuteur/Tutrice)</th></tr><tr><th>Date</th><th>Lieu</th><th>Domicile</th><th>Téléphone</th></tr></thead><tbody>").concat(rows, "</tbody></table>"), true);
 }
 var DISC = [["LECTURE", "Lecture"], ["DICTÉE et QUEST", "Dictée et Questions"], ["RÉDACTION", "Rédaction"], ["GÉOGRAPHIE", "Géographie"], ["ÉCRITURE", "Écriture"], ["HISTOIRE", "Histoire"], ["CALCUL", "Calcul"], ["SCIENCES", "Sciences"], ["R.CHANT", "Récitation et Chant"], ["ECM", "Éducation Civique et Morale"], ["DESSIN", "Dessin"]];
 function pCahier(_ref43) {
@@ -4184,7 +4185,7 @@ function pCahier(_ref43) {
         var _e$notes$t;
         var _ref45 = _slicedToArray(_ref44, 2),
           m = _ref45[1];
-        return "<td>".concat(!e ? "" : t ? esc((_e$notes$t = e.notes[t]) === null || _e$notes$t === void 0 ? void 0 : _e$notes$t[m]) : annMat(e, m), "</td>");
+        return "<td>".concat(!e ? "" : t ? virg(esc((_e$notes$t = e.notes[t]) === null || _e$notes$t === void 0 ? void 0 : _e$notes$t[m])) : annMat(e, m), "</td>");
       }).join(""), "<td>").concat(t && r ? V(r.c[t].total) : "", "</td><td>").concat(q ? q.rang : "", "</td><td>").concat(q && q.c[t].moy !== null ? gObs(q.c[t].moy) : "", "</td>").concat(k === 0 ? "<td rowspan=\"4\"><b>".concat(r ? V(r.c.moyAnn) : "", "</b></td>") : "", "</tr>");
     }).join("");
   };
@@ -7252,6 +7253,7 @@ function FormInscription(_ref95) {
     lieu: "",
     pere: "",
     mere: "",
+    dom: "",
     tel: "",
     red: 0
   };
@@ -7343,7 +7345,7 @@ function FormInscription(_ref95) {
     value: "M"
   }, "Garçon"), /*#__PURE__*/React.createElement("option", {
     value: "F"
-  }, "Fille"))), champ("naiss", "Né(e) le", "date"), champ("lieu", "Lieu"), champ("pere", "Père"), champ("mere", "Mère"), champ("tel", "Tél.", "tel"), /*#__PURE__*/React.createElement("label", {
+  }, "Fille"))), champ("naiss", "Né(e) le", "date"), champ("lieu", "Lieu"), champ("pere", "Père"), champ("mere", "Mère"), champ("dom", "Domicile"), champ("tel", "Tél.", "tel"), /*#__PURE__*/React.createElement("label", {
     title: "Redoublements"
   }, "Red.", /*#__PURE__*/React.createElement("select", {
     style: st,
@@ -7527,7 +7529,7 @@ function ListeTab(_ref96) {
       fontSize: 11,
       width: "100%"
     }
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, ["N°", "Matricule", "Élève", "Sexe", "Date de naissance", "Lieu de naissance", "Père", "Mère", "Téléphone", "Âge", "Redoubl.", "✕"].map(function (h) {
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, ["N°", "Matricule", "Élève", "Sexe", "Date de naissance", "Lieu de naissance", "Père", "Mère", "Domicile", "Téléphone", "Âge", "Redoubl.", "✕"].map(function (h) {
     return /*#__PURE__*/React.createElement("th", {
       key: h,
       className: h === "Élève" ? "fx" : undefined,
@@ -7621,7 +7623,7 @@ function ListeTab(_ref96) {
       onChange: function onChange(x) {
         return uEl(e.id, "sexe", x.target.value);
       }
-    }, /*#__PURE__*/React.createElement("option", null, "M"), /*#__PURE__*/React.createElement("option", null, "F"))), [["naiss", "Date de naissance", "date"], ["lieu", "Lieu de naissance"], ["pere", "Père"], ["mere", "Mère"], ["tel", "Téléphone", "tel"]].map(function (_ref101) {
+    }, /*#__PURE__*/React.createElement("option", null, "M"), /*#__PURE__*/React.createElement("option", null, "F"))), [["naiss", "Date de naissance", "date"], ["lieu", "Lieu de naissance"], ["pere", "Père"], ["mere", "Mère"], ["dom", "Domicile"], ["tel", "Téléphone", "tel"]].map(function (_ref101) {
       var _ref102 = _slicedToArray(_ref101, 3),
         f = _ref102[0],
         l = _ref102[1],
@@ -9424,7 +9426,6 @@ function Login(_ref118) {
     },
     name: "gn-code-acces",
     autoComplete: "new-password",
-    readOnly: !libre,
     onFocus: function onFocus() {
       return setLibre(true);
     },
@@ -10561,7 +10562,7 @@ function SaisieTab(_ref127) {
     var fw = e.sexe === "F" ? "bold" : "normal";
     var n = e.notes[tri] || {};
     var bg = idx % 2 === 0 ? "#fff" : "#f7f9f7";
-    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, " ex") : e.rang;
+    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, "\u00a0ex") : e.rang;
     return /*#__PURE__*/React.createElement("tr", {
       key: e.id,
       style: {
@@ -10881,7 +10882,7 @@ function AnnTab(_ref128) {
   }, "3e Tri"))), /*#__PURE__*/React.createElement("tbody", null, dl.map(function (e, idx) {
     var fw = e.sexe === "F" ? "bold" : "normal";
     var moy = e.c.moyAnn;
-    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, " ex") : e.rang;
+    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, "\u00a0ex") : e.rang;
     var pM = sm === "moy" && idx > 0 ? dl[idx - 1].c.moyAnn : null;
     var sep = sm === "moy" && idx > 0 && isAd(pM) && !isAd(moy) && moy !== null;
     return /*#__PURE__*/React.createElement("tr", {
@@ -13128,7 +13129,7 @@ function App() {
     var _e$c$aTri, _rI$c$aTri, _e$c$aTri2;
     var fw = e.sexe === "F" ? "bold" : "normal";
     var m = (_e$c$aTri = e.c[aTri]) === null || _e$c$aTri === void 0 ? void 0 : _e$c$aTri.moy;
-    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, " ex") : e.rang;
+    var rl = e.rang === "" ? "" : e.exAequo ? "".concat(e.rang, "\u00a0ex") : e.rang;
     var pM = idx > 0 ? (_rI$c$aTri = rI[idx - 1].c[aTri]) === null || _rI$c$aTri === void 0 ? void 0 : _rI$c$aTri.moy : null;
     var sep = idx > 0 && isAd(pM) && !isAd(m) && m !== null;
     return /*#__PURE__*/React.createElement("tr", {
