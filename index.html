@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.51.7";
+var APP_VERSION = "2.51.8";
 var APP_BUILD = "26/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -7767,7 +7767,7 @@ function PDlg(_ref106) {
       localStorage.setItem("gn_police", JSON.stringify(n));
     } catch (e) {}
   };
-  var _useState75 = useState(false),
+  var _useState75 = useState(!isAdmin),
     _useState76 = _slicedToArray(_useState75, 2),
     vierge = _useState76[0],
     setVierge = _useState76[1];
@@ -8049,7 +8049,7 @@ function PDlg(_ref106) {
         return setType(o.id);
       }
     }), o.l);
-  }))), type.startsWith("d_") && /*#__PURE__*/React.createElement("button", {
+  }))), isAdmin && type.startsWith("d_") && /*#__PURE__*/React.createElement("button", {
     className: "ab",
     disabled: cible === "*",
     onClick: function onClick() {
@@ -8081,10 +8081,11 @@ function PDlg(_ref106) {
   }, /*#__PURE__*/React.createElement("input", {
     type: "checkbox",
     checked: vierge,
+    disabled: !isAdmin,
     onChange: function onChange(e) {
       return setVierge(e.target.checked);
     }
-  }), "Page vierge"), /*#__PURE__*/React.createElement("label", {
+  }), isAdmin ? "Page vierge" : "Page vierge (visiteur)"), /*#__PURE__*/React.createElement("label", {
     style: {
       display: "flex",
       alignItems: "center",
