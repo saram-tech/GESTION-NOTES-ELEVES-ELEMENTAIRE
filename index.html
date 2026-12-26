@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.51.4";
+var APP_VERSION = "2.51.5";
 var APP_BUILD = "26/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -13336,7 +13336,7 @@ function tableHon(v){return"<div style='display:flex;gap:18px'>"+["1er","2ème"]
 function tableReg(v){var L=v?["PRÉAMBULE"].concat(Array(18).join("…|").split("|").slice(0,18).map(function(){return"……………………………………………………………………………………"})):D.reg2.split("\n").filter(function(x){return x.trim()});
 return"<div style='font-size:10.5pt;line-height:1.25'>"+L.map(function(x){var c=/^(PRÉAMBULE|Articles)$/.test(x.trim());return"<div style='margin-top:1px"+(c?";text-align:center;font-weight:700":"")+"'>"+h(x).replace(/^(Article\s*\d+\s*:)/,"<b>$1</b>")+"</div>"}).join("")+"<p style='text-align:center'>Horè - Sèrè, le …… / …… / 2026</p><div style='display:flex;justify-content:space-around;text-align:center'><div><b>Chargé de cours</b><br><br><br>"+(v?"……………………":"M. Ousmane SOW")+"</div><div><b>Directeur</b><br><br><br>"+(v?"……………………":"M. Ousmane SOW")+"</div></div></div>"}
 function pct(a,e){a=parseFloat(a);e=parseFloat(e);return a>0&&e>=0?String(Math.round(e/a*1000)/10).replace(".",","):""}
-function tableProg(v){var o="<table style='font-size:9pt'><thead><tr><th rowspan='2'>N°</th><th rowspan='2' style='width:22%'>Rubrique</th><th colspan='3'>OCTOBRE - DÉCEMBRE</th><th colspan='3'>JANVIER - MARS</th><th colspan='3'>AVRIL - JUIN</th><th rowspan='2' style='width:10%'>Obs.</th></tr><tr>"+Array(4).join("<th>À enseigner</th><th>Enseignées</th><th>%</th>")+"</tr></thead><tbody>";
+function tableProg(v){var o="<table style='font-size:9pt'><thead><tr><th rowspan='2' style='width:4%'>N°</th><th rowspan='2' style='width:19%'>Rubrique</th><th colspan='3'>OCTOBRE - DÉCEMBRE</th><th colspan='3'>JANVIER - MARS</th><th colspan='3'>AVRIL - JUIN</th><th rowspan='2' style='width:8%'>Obs.</th></tr><tr>"+Array(4).join("<th style='width:8%'>À enseigner</th><th style='width:8%'>Enseignées</th><th style='width:7%'>%</th>")+"</tr></thead><tbody>";
 D.prog.forEach(function(r,i){o+="<tr><td>"+(i+1)+"</td><td>"+h(r.r)+"</td>"+[0,1,2].map(function(t){var a=v?"":r["a"+t],e=v?"":r["e"+t];return"<td>"+h(a)+"</td><td>"+h(e)+"</td><td>"+pct(a,e)+"</td>"}).join("")+"<td>"+(v?"":h(r.o))+"</td></tr>"});return o+"</tbody></table>"}
 var T={bal:["Balayage","TABLEAU DE SERVICE DE BALAYAGE",tableBal,true],chant:["Récitation / Chant","TABLEAU DE RÉCITATION ET DE CHANT",tableChant,false],hon:["Honneur","TABLEAU D’HONNEUR",tableHon,true],reg:["Règlement","RÈGLEMENT INTÉRIEUR",tableReg,false],prog:["Programmes","ÉTAT D’AVANCEMENT DU PROGRAMME",tableProg,true]};
 function inp(k,v,p,extra){return"<input data-k='"+k+"' value='"+h(v)+"' placeholder='"+(p||"")+"' "+(extra||"")+">"}
