@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.54.0";
+var APP_VERSION = "2.54.6";
 var APP_BUILD = "26/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -1708,6 +1708,13 @@ function ajuster(o) {
       d.body.classList.remove("nw");
       taille(o.pt);
     }
+    var lg = function () {
+      return Math.max.apply(Math, [0].concat([].map.call(z.querySelectorAll("table"), function (t) {
+        return t.getBoundingClientRect().width;
+      })));
+    };
+    if (lg() > utile() + 2 && o.pt > 12) taille(12);
+    if (lg() > utile() + 2) z.style.zoom = (parseFloat(z.style.zoom) || 1) * utile() / lg();
     haut = z.getBoundingClientRect().height;
   }
   // Dépassement léger : resserrer pour tenir sur une seule feuille (la police ne change pas)
@@ -1749,12 +1756,33 @@ function nomFiche(type, tri, classe, annee, vierge) {
 // ne soient jamais seules. Présentation inchangée. (Insérée dans la page imprimée : doit rester autonome.)
 function lierSignatures() {
   document.querySelectorAll(".sigb").forEach(function (s) {
-    var t = s.previousElementSibling;
+    var t = s.previousElementSibling,
+      st = null;
+    if (t && t.classList.contains("stat")) {
+      st = t;
+      t = t.previousElementSibling;
+    }
     if (!t || t.tagName !== "TABLE" || !t.tHead) return;
     var rows = [],
       i;
     for (i = 0; i < t.tBodies.length; i++) rows = rows.concat([].slice.call(t.tBodies[i].rows));
     var fin = rows.slice(-3);
+    // Cahier des compositions (cases sur 4 lignes) : la signature rejoint le bloc du dernier élève, sans déplacer de ligne
+    if (t.tBodies.length && rows.some(function (r) {
+      return [].some.call(r.cells, function (c) {
+        return c.rowSpan > 1;
+      });
+    })) {
+      var der = t.tBodies[t.tBodies.length - 1],
+        lg = der.insertRow(-1),
+        cs = lg.insertCell(-1);
+      cs.colSpan = [].reduce.call(t.tHead.rows[0].cells, function (n, c) {
+        return n + c.colSpan;
+      }, 0);
+      cs.style.cssText = "border:none!important;padding:0!important;text-align:left;font-size:10pt";
+      cs.appendChild(s);
+      return;
+    }
     if (rows.length < 6 || fin.some(function (r) {
       return [].some.call(r.cells, function (c) {
         return c.rowSpan > 1;
@@ -1771,6 +1799,7 @@ function lierSignatures() {
       return n + c.colSpan;
     }, 0);
     td.style.cssText = "border:none!important;padding:0!important;text-align:left";
+    if (st) td.appendChild(st);
     td.appendChild(s);
     tr.appendChild(td);
     bloc.appendChild(tr);
@@ -2323,6 +2352,8 @@ function versDocx(pages) {
               var g = boite(n), l = tw(g.width);
               dedans = [{ top: g.top, bottom: g.bottom, xml: cadre([l], '<w:tr><w:trPr><w:trHeight w:val="' + tw(g.height - 2) + '" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="' + l + '" w:type="dxa"/><w:tcBorders>' + cote(c, "top", "Top") + cote(c, "left", "Left") + cote(c, "bottom", "Bottom") + cote(c, "right", "Right") + "</w:tcBorders></w:tcPr>" + dansCase(dedans) + "</w:tc></w:tr>") }];
             }
+            if (n.classList.contains("sigb")) dedans.forEach(function (b) { b.sig = true; });
+            if (n.classList.contains("stat")) dedans.forEach(function (b) { b.stat = true; });
             liste = liste.concat(dedans);
           }
         }
@@ -2352,15 +2383,35 @@ function versDocx(pages) {
     });
     return !prec ? "<w:p/>" : prec.p ? xml : xml + cale(20);
   }
+  // Word : les paragraphes marqués « garder avec le suivant » emmènent les dernières lignes avec les signatures
+  function garder(xml) {
+    return xml.replace(/<w:keepNext\/>/g, "").replace(/<w:p\/>/g, "<w:p><w:pPr></w:pPr></w:p>")
+      .replace(/<w:p>(?!<w:pPr>)/g, "<w:p><w:pPr></w:pPr>").replace(/<w:pPr>/g, "<w:pPr><w:keepNext/>");
+  }
+  function garderFin(xml) {
+    var r = xml.split("<w:tr>"), n = /<w:vMerge/.test(xml) ? 4 : 3, debut = r.length <= 7 ? 1 : r.length - n;
+    return r.map(function (x, i) { return i >= debut ? garder(x) : x; }).join("<w:tr>");
+  }
+  function lierSignaturesWord(liste) {
+    var blocsUtiles = liste.filter(function (b) { return !b.saut; });
+    for (var i = blocsUtiles.length - 2; i >= 0; i--) {
+      var b = blocsUtiles[i], q = blocsUtiles[i + 1];
+      if (!(q.sig || q.suite)) continue;
+      if (b.p) { b.lie = true; b.suite = true; }
+      else if (b.sig || b.stat) { b.xml = garder(b.xml); b.suite = true; }
+      else b.xml = garderFin(b.xml);
+    }
+  }
   function assembler(liste, depart) {
+    lierSignaturesWord(liste);
     var xml = "", bas = depart, saut = false, ecrit = false;
     liste.forEach(function (b, n) {
       if (b.saut) { if (ecrit) saut = true; return; }
       var vide = saut ? 0 : Math.max(0, Math.min(60, b.top - bas));
-      var q = liste[n + 1], lie = q && q.xml && q.xml.split("<w:tr>").length <= 7 ? "<w:keepNext/>" : "";
+      var q = liste[n + 1], lie = b.lie || q && q.xml && q.xml.split("<w:tr>").length <= 7 ? "<w:keepNext/>" : "";
       if (b.p) xml += para(b, tw(vide), saut).replace("<w:pPr>", "<w:pPr>" + lie);
       else {
-        if (saut || ecrit && vide >= 1 || /<\/w:tbl>$/.test(xml)) xml += cale(tw(vide), saut, "", b.xml.split("<w:tr>").length <= 7 ? "<w:keepNext/>" : "");
+        if (saut || ecrit && vide >= 1 || /<\/w:tbl>$/.test(xml)) xml += cale(tw(vide), saut, "", b.sig || b.xml.split("<w:tr>").length <= 7 ? "<w:keepNext/>" : "");
         xml += b.xml;
       }
       bas = b.bottom; saut = false; ecrit = true;
@@ -2451,7 +2502,11 @@ function garderSignatures(tranches, quadrillages, tables, coupes, interdits, tot
   if (tranches.length < 2 || !quadrillages.length) return;
   var der = tranches[tranches.length - 1],
     avant = tranches[tranches.length - 2];
-  if (quadrillages.some(function (q) {
+  // le tableau statistique et les signatures ne comptent pas comme contenu de la dernière page
+  quadrillages = quadrillages.filter(function (q) {
+    return !q.annexe;
+  });
+  if (!quadrillages.length || quadrillages.some(function (q) {
     return q.bas > der.s + 2;
   })) return;
   var q = quadrillages.reduce(function (a, b) {
@@ -2481,7 +2536,7 @@ function imagesFiche(_x6) {
 function _imagesFiche() {
   var quadrillages;
   _imagesFiche = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee25(page) {
-    var mm, W, H, marge, utile, f, d, w, st, boite, z, total, forces, coupes, interdits, tables, tranches, s, tete, _loop8, xml, K, images, dessin, _i4, _tranches, t, c, g, y, h, jeu, bin;
+    var partie, mm, W, H, marge, utile, f, d, w, st, boite, z, total, forces, coupes, interdits, tables, tranches, s, tete, _loop8, xml, K, images, dessin, _i4, _tranches, t, c, g, y, h, jeu, bin;
     return _regeneratorRuntime().wrap(function _callee25$(_context26) {
       while (1) switch (_context26.prev = _context26.next) {
         case 0:
@@ -2531,6 +2586,7 @@ function _imagesFiche() {
             if (e !== z && k && w.getComputedStyle(k).borderBottomStyle === "solid") {
               var r = boite(e);
               quadrillages.push({
+                annexe: !!e.closest(".stat,.sigb"),
                 haut: r.top,
                 bas: r.bottom,
                 g: r.left,
@@ -2611,14 +2667,47 @@ function _imagesFiche() {
           break;
         case 24:
           xml = new XMLSerializer().serializeToString(d.documentElement), K = 2, images = [];
-          dessin = /*#__PURE__*/function () {
+          // évite que le décalage de dessin s'additionne de mois en mois et coupe les noms
+          var cel = z.querySelector("td"),
+            marques = [].filter.call(cel.children, function (e) {
+              return w.getComputedStyle(e).breakAfter === "page";
+            }).map(function (e) {
+              return { e: e, y: e.getBoundingClientRect().bottom, dec: e.getBoundingClientRect().bottom - cel.getBoundingClientRect().top, xml: null };
+            });
+          var morceaux = {};
+          // chaque partie est dessinée seule : rien de la page voisine, et son dernier trait n'est jamais rogné
+          partie = function (y) {
+            var k = marques.filter(function (q) {
+              return q.y <= y + 1;
+            }).length;
+            if (!morceaux[k]) {
+              var m = marques[k - 1],
+                n = marques[k],
+                p = { dec: m ? m.dec : 0, fin: n ? n.y : total, xml: xml };
+              if (m || n) {
+                var copie = d.documentElement.cloneNode(true),
+                  c2 = copie.querySelector(".cadre td"),
+                  de = m ? [].indexOf.call(cel.children, m.e) + 1 : 0,
+                  a = n ? [].indexOf.call(cel.children, n.e) : cel.children.length - 1;
+                [].slice.call(c2.children).forEach(function (x, i) {
+                  if ((i < de || i > a) && x.tagName !== "STYLE") x.remove();
+                });
+                p.xml = new XMLSerializer().serializeToString(copie);
+              }
+              morceaux[k] = p;
+            }
+            return morceaux[k];
+          };
+                    dessin = /*#__PURE__*/function () {
             var _ref152 = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee24(g, haut, h, y) {
-              var img;
+              var img, p;
               return _regeneratorRuntime().wrap(function _callee24$(_context24) {
                 while (1) switch (_context24.prev = _context24.next) {
                   case 0:
                     img = new Image();
-                    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"".concat(W * K, "\" height=\"").concat(Math.ceil(h * K), "\" viewBox=\"0 ").concat(haut, " ").concat(W, " ").concat(h, "\"><foreignObject x=\"0\" y=\"0\" width=\"").concat(W, "\" height=\"").concat(total + 120, "\">").concat(xml, "</foreignObject></svg>"));
+                    p = partie(haut);
+                    haut -= p.dec;
+                    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"".concat(W * K, "\" height=\"").concat(Math.ceil(h * K), "\" viewBox=\"0 ").concat(haut, " ").concat(W, " ").concat(h, "\"><foreignObject x=\"0\" y=\"0\" width=\"").concat(W, "\" height=\"").concat(total + 120, "\">").concat(p.xml, "</foreignObject></svg>"));
                     _context24.next = 4;
                     return img.decode();
                   case 4:
@@ -2658,7 +2747,7 @@ function _imagesFiche() {
         case 40:
           y += h;
         case 41:
-          jeu = t.fin >= total - 1 ? Math.max(0, Math.min(80, H - y - (t.fin - t.s))) : 0; // dernière tranche : réserve si le texte est dessiné plus bas que mesuré
+          jeu = t.fin >= partie(t.s).fin - 1 ? Math.max(0, Math.min(80, H - y - (t.fin - t.s))) : 0; // dernière tranche : réserve si le texte est dessiné plus bas que mesuré
           _context26.next = 44;
           return dessin(g, t.s, Math.max(1, t.fin - t.s) + jeu, y);
         case 44:
@@ -3015,7 +3104,7 @@ function bStat(st) {
     f = st.f,
     t = st.t;
   var v = [g.ins, f.ins, t.ins, g.comp, f.comp, t.comp, g.nComp, f.nComp, t.nComp, g.avec, f.avec, t.avec, g.sans, f.sans, t.sans];
-  return "<div style=\"margin-top:14px;break-inside:avoid;page-break-inside:avoid\"><div style=\"text-align:center;font-weight:900;font-style:italic;text-decoration:underline;margin-bottom:4px;font-size:11pt\">TABLEAU STATISTIQUE</div><table style=\"font-size:9pt\"><thead><tr><th colspan=\"3\">Inscrits</th><th colspan=\"3\">Ont Composé</th><th colspan=\"3\">N'ont pas composé</th><th colspan=\"3\">Ont la moyenne</th><th colspan=\"3\">N'ont pas la moyenne</th><th colspan=\"2\">Pourcentage des admis</th></tr><tr>".concat(["G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "Total", "Filles"].map(function (x) {
+  return "<div class=\"stat\" style=\"margin-top:14px;break-inside:avoid;page-break-inside:avoid\"><div style=\"text-align:center;font-weight:900;font-style:italic;text-decoration:underline;margin-bottom:4px;font-size:11pt\">TABLEAU STATISTIQUE</div><table style=\"font-size:9pt\"><thead><tr><th colspan=\"3\">Inscrits</th><th colspan=\"3\">Ont Composé</th><th colspan=\"3\">N'ont pas composé</th><th colspan=\"3\">Ont la moyenne</th><th colspan=\"3\">N'ont pas la moyenne</th><th colspan=\"2\">Pourcentage des admis</th></tr><tr>".concat(["G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "G", "F", "T", "Total", "Filles"].map(function (x) {
     return "<th>".concat(x, "</th>");
   }).join(""), "</tr></thead><tbody><tr>").concat(v.map(function (x) {
     return t.ins ? x : "";
@@ -4268,21 +4357,30 @@ function pRegistre(_ref39) {
       month: "long"
     }).toUpperCase();
     // « unepage » : mesuré puis réduit à l'impression pour rester sur une seule page
-    // 22 élèves au plus par page : le nombre de pages du mois suit l'effectif ; totaux et signatures sur la dernière
-    var np = Math.max(1, Math.ceil(l.length / 22)),
-      par = Math.ceil(l.length / np);
+    // jusqu'à 22 élèves : une page ; au-delà, chaque page est remplie (3 élèves au moins sur la dernière) ; totaux et signatures une seule fois par mois
+    var parts = [],
+      reste = l.length;
+    if (reste > 22) while (reste > (vierge ? 18 : 21)) {
+      var pris = Math.min(26, reste - 3);
+      parts.push(pris);
+      reste -= pris;
+    }
+    parts.push(reste);
+    var np = parts.length;
     return Array.from({
       length: np
     }, function (_, p) {
       var _sigs$droite, _sigs$centre;
-      var de = p * par,
+      var de = parts.slice(0, p).reduce(function (x, y) {
+          return x + y;
+        }, 0),
         der = p === np - 1;
       return "<div class=\"unepage\" style=\"break-inside:avoid\"><div style=\"text-align:center;font-weight:900;margin-bottom:4px\">MOIS ".concat(/^[AO]/.test(mois) ? "D'" : "DE ").concat(mois, " ").concat(an).concat(np > 1 ? " (page ".concat(p + 1, "/").concat(np, ")") : "", "</div><table class=\"reg\" style=\"font-size:12pt\"><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\" style=\"").concat(vierge ? "min-width:95px" : "", "\">MATRICULE</th><th rowspan=\"2\" style=\"").concat(vierge ? "min-width:230px" : "", "\">PRÉNOMS ET NOM</th><th colspan=\"").concat(jours.length, "\">INDICATION DES ABSENCES</th><th rowspan=\"2\" style=\"").concat(vierge ? "width:32px;font-size:8pt" : "", "\">Abs mois</th><th rowspan=\"2\" style=\"").concat(vierge ? "width:32px;font-size:8pt" : "", "\">Prés. pos.</th><th rowspan=\"2\" style=\"").concat(vierge ? "width:32px;font-size:8pt" : "", "\">Prés eff</th></tr><tr>").concat(jours.map(function (_ref40) {
         var _ref41 = _slicedToArray(_ref40, 2),
           d = _ref41[0],
           j = _ref41[1];
         return "<th style=\"padding:1px\">".concat(j, "<br>").concat(d, "</th>");
-      }).join(""), "</tr></thead><tbody>").concat(l.slice(de, de + par).map(function (e, i) {
+      }).join(""), "</tr></thead><tbody>").concat(l.slice(de, de + parts[p]).map(function (e, i) {
         return "<tr><td>".concat(de + i + 1, "</td><td>").concat(esc(e === null || e === void 0 ? void 0 : e.matricule), "</td><td style=\"white-space:nowrap;min-width:").concat(vierge ? 230 : 150, "px\">").concat(nomC(e), "</td>").concat(vide, "</tr>");
       }).join(""), "</tbody></table>").concat(der ? "<div style=\"font-size:12pt;line-height:1.35;margin-top:4px\"><div style=\"display:grid;grid-template-columns:1fr 1fr 1fr;text-align:left\"><span>Présences possibles du mois : …………</span><span style=\"text-align:center\">Absences du mois : …………</span><span>Présences effectives : …………</span></div>Taux de fréquentation total : …………<div style=\"margin-top:18px;display:flex;justify-content:space-between;align-items:flex-start;text-align:center;break-inside:avoid;page-break-inside:avoid\"><div>".concat(h.vierge ? sigMain("Le/La Chargé(e) de classe") : "<b>Le/La Chargé(e) de classe</b><br><br>" + (esc((_sigs$droite = sigs.droite) === null || _sigs$droite === void 0 ? void 0 : _sigs$droite.nom) || DOTS), "</div><span>Fait à ").concat(esc(h.ep || h.lieu) || DOTS, ", le ……/……/202…</span><div>").concat(h.vierge ? sigMain("Le DIRECTEUR") : "<b>Le DIRECTEUR</b><br><br>" + (esc((_sigs$centre = sigs.centre) === null || _sigs$centre === void 0 ? void 0 : _sigs$centre.nom) || DOTS), "</div></div></div>") : "", "</div>");
     }).join(SAUT);
