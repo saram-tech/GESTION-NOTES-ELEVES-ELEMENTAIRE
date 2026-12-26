@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.50.20";
+var APP_VERSION = "2.51.3";
 var APP_BUILD = "25/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -1725,6 +1725,7 @@ function nomFiche(type, tri, classe, annee, vierge) {
   return [NOMS_FICHES[type] || "Fiche", ["saisie", "resultats", "synth"].includes(type) && "".concat(tri, " trimestre"), classe, String(annee || "").replace(/\s*-\s*/g, "-"), vierge && "vierge"].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]+/g, "-");
 }
 function pageImp(html, land) {
+  html = html.replace(/>(\s*\d+)\.(\d+\s*)</g, ">$1,$2<");
   var css = "".concat(BPS, "html,body{margin:0;padding:0;}body{padding:0 8mm;box-sizing:border-box;font-family:").concat(POLICES[PRN.f], ";}body *{font-family:").concat(POLICES[PRN.f], "!important;}.serre th,.serre td{padding:2px 1px;}.cadre.dense table tr>td,.dense .cadre table tr>td{height:1.2em!important;padding-top:1px!important;padding-bottom:1px!important;line-height:1.1;}.dense div{margin-top:2px!important;margin-bottom:2px!important;}.nw tbody td{white-space:nowrap;}.nw th,.nw td{padding-left:1px!important;padding-right:1px!important;}.cadre{width:100%;}.cadre table tr:not(.lg)>td:not([style*=\"border\"]){height:1.3em!important;line-height:1.15;padding-top:.12em!important;padding-bottom:.12em!important;}.cadre table tr,.cadre table tr:not(.lg)>td{background:transparent!important;}.cadre table tr:not(.lg)>td:not([style*=\"border\"]),.cadre table tr>th:not([style*=\"border\"]){border:1px solid #000!important;}.cadre table tr.sep>td:not([style*=\"border\"]){border-top:3px solid #000!important;}.cadre>thead>tr>td,.cadre>tbody>tr>td,.cadre>tfoot>tr>td{border:none!important;padding:0!important;height:auto;}.cadre>thead>tr>td,.cadre>tfoot>tr>td{height:8mm!important;}");
   // margin:0 retire l'adresse, la date et les numéros ajoutés par le navigateur ; les marges sont dans .cadre
   return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>".concat(esc(NOM_FICHE) || " ", "</title><style id=\"page\">@page{size:A4 ").concat(land ? "landscape" : "portrait", ";margin:0}</style><style>").concat(css, "</style></head><body><table class=\"cadre\"><thead><tr><td></td></tr></thead><tbody><tr><td>").concat(html, "</td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table><script>window.onload=function(){(").concat(ajuster.toString(), ")(").concat(JSON.stringify({
@@ -4156,7 +4157,7 @@ function pListe(_ref42) {
       return "<td>".concat(esc(k === "naiss" ? (p[k] || "").split("-").reverse().join("/") : p[k]), "</td>");
     }).join(""), "</tr>");
   }).join("");
-  oPW("<table width=\"100%\" style=\"width:100%;border-collapse:collapse;font-size:9pt;line-height:1.3\"><tr><td style=\"border:none;width:34%\">MENA<br>IRE/DPE : ".concat(sec(h.ire), "<br>DSEE : ").concat(sec(h.dsee), "<br>EP : ").concat(sec(h.ep), "<br>NIVEAU : ").concat(esc(nivDe(h.classe)), "</td><td style=\"border:none;width:32%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"56\" style=\"width:56px\"></td><td style=\"border:none;width:34%;text-align:center\"><b>RÉPUBLIQUE DE GUINÉE</b><br>").concat(DV, "</td></tr></table><h3 style=\"text-align:center\">LISTE NOMINATIVE — ANNÉE SCOLAIRE ").concat(esc(h.annee), "</h3><table style=\"font-size:9pt\"><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">Matricule</th><th rowspan=\"2\">Élève</th><th rowspan=\"2\">Sexe</th><th colspan=\"2\">Date et lieu de naissance</th><th rowspan=\"2\">Père</th><th rowspan=\"2\">Mère</th><th colspan=\"2\">(Tuteur/Tutrice)</th></tr><tr><th>Date</th><th>Lieu</th><th>Domicile</th><th>Téléphone</th></tr></thead><tbody>").concat(rows, "</tbody></table>"), true);
+  oPW("<table width=\"100%\" style=\"width:100%;border-collapse:collapse;font-size:9pt;line-height:1.3\"><tr><td style=\"border:none;width:34%\">MENA<br>IRE/DPE : ".concat(sec(h.ire), "<br>DSEE : ").concat(sec(h.dsee), "<br>EP : ").concat(sec(h.ep), "<br>NIVEAU : ").concat(esc(nivDe(h.classe)), "</td><td style=\"border:none;width:32%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"56\" style=\"width:56px\"></td><td style=\"border:none;width:34%;text-align:center\"><b>RÉPUBLIQUE DE GUINÉE</b><br>").concat(DV, "</td></tr></table><h3 style=\"text-align:center\">LISTE NOMINATIVE — ANNÉE SCOLAIRE ").concat(esc(h.annee), "</h3><table style=\"font-size:9pt\"><colgroup><col style=\"width:3%\"><col style=\"width:11%\"><col style=\"width:17%\"><col style=\"width:4%\"><col style=\"width:8%\"><col style=\"width:8%\"><col style=\"width:17%\"><col style=\"width:15%\"><col style=\"width:8%\"><col style=\"width:9%\"></colgroup><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">Matricule</th><th rowspan=\"2\">Élève</th><th rowspan=\"2\">Sexe</th><th colspan=\"2\">Date et lieu de<br>naissance</th><th colspan=\"2\">Filiation</th><th colspan=\"2\">Tuteur/Tutrice</th></tr><tr><th>Date</th><th>Lieu</th><th>Père</th><th>Mère</th><th>Domicile</th><th>Téléphone</th></tr></thead><tbody>").concat(rows, "</tbody></table>"), true);
 }
 var DISC = [["LECTURE", "Lecture"], ["DICTÉE et QUEST", "Dictée et Questions"], ["RÉDACTION", "Rédaction"], ["GÉOGRAPHIE", "Géographie"], ["ÉCRITURE", "Écriture"], ["HISTOIRE", "Histoire"], ["CALCUL", "Calcul"], ["SCIENCES", "Sciences"], ["R.CHANT", "Récitation et Chant"], ["ECM", "Éducation Civique et Morale"], ["DESSIN", "Dessin"]];
 function pCahier(_ref43) {
@@ -4281,8 +4282,8 @@ function tableAges(h, eleves, vierge) {
       return tr(r.l, nb(L.filter(function (x) {
         return x[cle] !== null && x[cle] >= r.a && x[cle] <= r.b;
       })));
-    }).join("") + (sans.length ? tr("Non renseigné", nb(sans)) : "");
-    return "<div style=\"text-align:center;font-weight:700;margin:10px 0 4px\">".concat(titre, "</div><table style=\"font-size:10pt\"><thead><tr><th>SEXE / ANNÉES</th><th>GARÇON</th><th>FILLE</th><th>TOTAL</th></tr></thead><tbody>").concat(lignes).concat(tr("TOTAUX", vierge ? ["", "", ""] : nb(L), true), "</tbody></table>");
+    }).join("") + (sans.length ? tr(cle === "age" ? "" : "Non renseigné", nb(sans)) : "");
+    return "<div style=\"text-align:center;font-weight:700;margin:10px 0 4px\">".concat(titre, "</div><table style=\"font-size:10pt\"><thead><tr><th style=\"padding:0;width:34%\"><div style=\"position:relative;height:38px;min-width:120px\"><svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" style=\"position:absolute;left:0;top:0;width:100%;height:100%\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"100\" stroke=\"#000\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg><span style=\"position:absolute;right:6px;top:2px\">Sexe</span><span style=\"position:absolute;left:6px;bottom:2px\">Année</span></div></th><th>GARÇON</th><th>FILLE</th><th>TOTAL</th></tr></thead><tbody>").concat(lignes).concat(tr("TOTAUX", vierge ? ["", "", ""] : nb(L), true), "</tbody></table>");
   };
   var red = L.filter(function (x) {
     return x.red > 0;
@@ -10652,14 +10653,14 @@ function SaisieTab(_ref127) {
         type: "text",
         inputMode: "decimal",
         autoComplete: "off",
-        value: (_n$m2 = n[m]) !== null && _n$m2 !== void 0 ? _n$m2 : "",
+        value: (_n$m2 = n[m]) !== null && _n$m2 !== void 0 ? String(_n$m2).replace(".", ",") : "",
         onChange: function onChange(ev) {
           var v = ev.target.value.replace(",", ".").trim();
           if (/^\d{0,2}(\.\d{0,2})?$/.test(v)) uNote(e.id, tri, m, v === "." ? "0." : v);
         },
         onBlur: function onBlur(ev) {
           var v = ev.target.value;
-          if (v.endsWith(".")) uNote(e.id, tri, m, v.slice(0, -1));
+          if (v.endsWith(",")) uNote(e.id, tri, m, v.slice(0, -1).replace(",", "."));
         },
         className: "ni",
         "data-row": idx,
@@ -10674,7 +10675,7 @@ function SaisieTab(_ref127) {
           display: "block",
           textAlign: "center"
         }
-      }, (_n$m3 = n[m]) !== null && _n$m3 !== void 0 ? _n$m3 : ""));
+      }, (_n$m3 = n[m]) !== null && _n$m3 !== void 0 ? virg(_n$m3) : ""));
     }), /*#__PURE__*/React.createElement("td", {
       style: _objectSpread(_objectSpread({}, tdS), {}, {
         textAlign: "center",
@@ -13275,6 +13276,63 @@ ReactDOM.createRoot(document.getElementById("root")).render( /*#__PURE__*/React.
 <script>
 // Excel et Word : chargés après l'ouverture, et redemandés au retour de la connexion en cas d'échec
 (()=>{const libs=["https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js","https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"],charger=u=>{const s=document.createElement("script");s.src=u;s.onerror=()=>{s.remove();addEventListener("online",()=>charger(u),{once:true});};document.head.appendChild(s);};addEventListener("load",()=>setTimeout(()=>libs.forEach(charger),300));})();
+</script>
+<script>
+// ═══ DOCUMENTS DE CLASSE (gardés sur cet appareil) ═══
+(function(){
+var J=["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
+var RUB=["Langage","Lecture","ECM","Science d’observation","Numération","Opération","Géométrie","Mesure","Problème","Calcul mental","Récitation / Chant","TD","EPS","Dessin"];
+var REG="PRÉAMBULE\nCe présent règlement a pour but de :\na) assurer l'ordre et la discipline afin de permettre aux élèves de mieux profiter des exercices, des devoirs scolaires et de développer des attitudes et des comportements favorables au bien-être social.\nb) de prévenir les incidents et les maladies contagieuses parmi les enfants qui fréquentent l'école.\nArticles\nArticle 1 : Les heures de cours sont de 8h 00 à 12h 30 et de 15h 00 à 17h.\n- 10h – 10h 15 demeure la durée de la récréation ;\n- 12h 30 - 15h demeure la durée de la grande pause.\nArticle 2 : Personne n’a droit de venir en retard.\nArticle 3 : Le français demeure la langue officielle d’enseignement/apprentissage et obligatoire.\nArticle 4 : Le travail et la discipline (le respect tous dans toute circonstance est irréversible.)\nArticle 5 : La propreté de la salle de classe / du milieu scolaire est à assurer sans condition.\nArticle 6 : Le port de la tenue scolaire est obligatoire pour tout élève.\nArticle 7 : Tout ce qui troublerait le silence en classe est à éviter sans consigne.\nArticle 8 : Les mangers, les provocations, les injures grossières, les disputes sont des formes d'une impolitesse notoire, donc à effacer de notre conduite quotidienne.\nArticle 9 : Les déplacements en classe, les sorties sans permissions, les chuchotements sont facteurs nuisibles\nArticle 10 : Les jeux violents, les jeux sur la route au risque d'accidents, les lance pierres, les lance pointes, aiguilles et autres objets pouvant blesser sont formellement interdits dans la cour et les salles de classe.\nArticle 11 : Tout contrevenant aux différentes dispositions prises se verra exposé à une sanction équivalente à la faute commise allant de l'avertissement à l'exclusion pure et simple de l'élève de l'école.\nArticle 12 : Le présent règlement sera publié et commenté partout où besoin sera.";
+var S,cl,onglet="bal",D;
+var h=function(v){return String(v==null?"":v).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+function lire(){try{S=JSON.parse(localStorage.getItem("gn_docs"))||{}}catch(e){S={}}}
+function garder(){try{localStorage.setItem("gn_docs",JSON.stringify(S))}catch(e){alert("Enregistrement impossible : mémoire pleine.")}}
+function classes(){var d=lLoc()||{};return d.availableClasses||Object.keys(d.classesData||{})}
+function eleves(){var d=lLoc()||{},p=lPriv();return(((d.classesData||{})[cl]||{}).eleves||[]).filter(function(e){return((e.prenom||"")+(e.nom||"")).trim()}).map(function(e){var x=p[cl+"#"+e.id]||{};return{id:e.id,nom:((e.prenom||"")+" "+(e.nom||"")).trim(),dom:String(x.dom||e.dom||"").trim()}})}
+function init(){lire();D=S[cl]=S[cl]||{};D.jours=D.jours||[0,1,2,4,5];D.force=D.force||{};D.chant=D.chant||{};D.hon=D.hon||{};D.reg2=D.reg2==null?REG:D.reg2;D.prog=D.prog||RUB.map(function(r){return{r:r}});D.ecole=D.ecole||""}
+// Répartition : élèves groupés par domicile, puis effectifs égaux (écart de 1 au plus)
+function repartir(){var L=eleves(),n={};L.forEach(function(e){var k=e.dom.toLowerCase();n[k]=(n[k]||0)+1});
+L.sort(function(a,b){var x=a.dom.toLowerCase(),y=b.dom.toLowerCase();if(!x!==!y)return x?-1:1;return n[y]-n[x]||x.localeCompare(y)||a.nom.localeCompare(b.nom)});
+var d=D.jours,q=Math.floor(L.length/d.length),r=L.length%d.length,i=0;
+d.forEach(function(j,k){for(var t=0;t<q+(k<r?1:0);t++,i++)L[i].j=j});
+L.forEach(function(e){var f=D.force[e.id];if(d.indexOf(f)>=0)e.j=f});return L}
+function tete(t){return"<div style='display:flex;justify-content:space-between'><div>IRE/DPE : Mamou<br>DSEE : Boulliwel<br>EP : "+h(D.ecole||"……………")+"<br>CLASSE : "+h(cl)+"</div><div style='text-align:center'><b>RÉPUBLIQUE DE GUINÉE</b><br>Travail - Justice - Solidarité<br>Année scolaire : 2026 - 2027</div></div><h3 style='text-align:center;margin:8px'>"+t+"</h3>"}
+function tableBal(v){var L=v?[]:repartir(),c=D.jours.map(function(j){return L.filter(function(e){return e.j===j})}),n=Math.max.apply(null,[v?10:1].concat(c.map(function(x){return x.length}))),o="<table><thead><tr>"+D.jours.map(function(j){return"<th>"+J[j].toUpperCase()+"</th>"}).join("")+"</tr></thead><tbody>";
+for(var i=0;i<n;i++)o+="<tr>"+c.map(function(x){var e=x[i];return"<td style='height:22px'>"+(e?h(e.nom)+(e.dom?" <small>("+h(e.dom)+")</small>":""):"")+"</td>"}).join("")+"</tr>";return o+"</tbody></table>"}
+function champ(o,k,v){return v?"":"<span>"+h(o[k])+"</span>"}
+function tableChant(v){var o="<table><thead><tr><th rowspan='2'>MOIS</th><th colspan='2'>CHANT</th><th colspan='2'>RÉCITATION</th></tr><tr><th>TITRE</th><th>AUTEUR</th><th>TITRE</th><th>AUTEUR</th></tr></thead><tbody>";
+["1er","2ème","3ème"].forEach(function(t,a){o+="<tr><th colspan='5'>"+t+" TRIMESTRE</th></tr>";["1er","2ème","3ème"].forEach(function(m,b){o+="<tr><td style='height:28px'>"+m+"</td>"+[0,1,2,3].map(function(c){return"<td>"+(v?"":h(D.chant[a+""+b+c]))+"</td>"}).join("")+"</tr>"})});return o+"</tbody></table>"}
+function tableHon(v){return"<div style='display:flex;gap:18px'>"+["1er","2ème"].map(function(t,a){return"<table style='flex:1;font-size:12pt'><tbody>"+["1er","2ème","3ème"].map(function(r,i){return"<tr>"+(i?"":"<th rowspan='3' style='width:18%;font-size:16pt'><div style='writing-mode:vertical-rl;transform:rotate(180deg);margin:auto'>"+t+" - TRIMESTRE</div></th>")+"<th style='width:14%'>"+r+"</th><td style='text-align:center'><div style='height:170px;display:flex;align-items:flex-end;justify-content:center'>"+h(v?"":D.hon[a+""+i])+"</div></td></tr>"}).join("")+"</tbody></table>"}).join("")+"</div>"}
+function tableReg(v){var L=v?["PRÉAMBULE"].concat(Array(18).join("…|").split("|").slice(0,18).map(function(){return"……………………………………………………………………………………"})):D.reg2.split("\n").filter(function(x){return x.trim()});
+return"<div style='font-size:11pt;line-height:1.45'>"+L.map(function(x){var c=/^(PRÉAMBULE|Articles)$/.test(x.trim());return"<div style='margin-top:4px"+(c?";text-align:center;font-weight:700":"")+"'>"+h(x).replace(/^(Article\s*\d+\s*:)/,"<b>$1</b>")+"</div>"}).join("")+"<p style='text-align:center'>Horè - Sèrè, le …… / …… / 2026</p><div style='display:flex;justify-content:space-around;text-align:center'><div><b>Chargé de cours</b><br><br><br>"+(v?"……………………":"M. Ousmane SOW")+"</div><div><b>Directeur</b><br><br><br>"+(v?"……………………":"M. Ousmane SOW")+"</div></div></div>"}
+// En-tête de page de l'application
+function teteApp(t){var H=Object.assign({},(((lLoc()||{}).classesData||{})[cl]||{}).header,{classe:cl});H.annee=H.annee||"2026 - 2027";H.ep=H.ep||D.ecole;return bHdr(H)+bTit(t,H.annee)}
+function pct(a,e){a=parseFloat(a);e=parseFloat(e);return a>0&&e>=0?String(Math.round(e/a*1000)/10).replace(".",","):""}
+function tableProg(v){var o="<table style='font-size:9pt'><thead><tr><th rowspan='2'>N°</th><th rowspan='2' style='width:22%'>Rubrique</th><th colspan='3'>OCTOBRE - DÉCEMBRE</th><th colspan='3'>JANVIER - MARS</th><th colspan='3'>AVRIL - JUIN</th><th rowspan='2' style='width:10%'>Obs.</th></tr><tr>"+Array(4).join("<th>À enseigner</th><th>Enseignées</th><th>%</th>")+"</tr></thead><tbody>";
+D.prog.forEach(function(r,i){o+="<tr><td>"+(i+1)+"</td><td>"+h(r.r)+"</td>"+[0,1,2].map(function(t){var a=v?"":r["a"+t],e=v?"":r["e"+t];return"<td>"+h(a)+"</td><td>"+h(e)+"</td><td>"+pct(a,e)+"</td>"}).join("")+"<td>"+(v?"":h(r.o))+"</td></tr>"});return o+"</tbody></table>"}
+var T={bal:["Balayage","TABLEAU DE SERVICE DE BALAYAGE",tableBal,true],chant:["Récitation / Chant","TABLEAU DE RÉCITATION ET DE CHANT",tableChant,false],hon:["Honneur","TABLEAU D’HONNEUR",tableHon,true],reg:["Règlement","RÈGLEMENT INTÉRIEUR",tableReg,false],prog:["Programmes","ÉTAT D’AVANCEMENT DU PROGRAMME",tableProg,true]};
+function inp(k,v,p,extra){return"<input data-k='"+k+"' value='"+h(v)+"' placeholder='"+(p||"")+"' "+(extra||"")+">"}
+function saisie(){var o="";
+if(onglet==="bal"){o="<p>Jours de balayage (3 à 6) : "+J.map(function(j,i){return"<label><input type='checkbox' data-jour='"+i+"'"+(D.jours.indexOf(i)>=0?" checked":"")+">"+j+"</label> "}).join("")+"</p><p><button data-a='auto'>Refaire la répartition automatique</button></p>";
+repartir().forEach(function(e){o+="<div class='l'><span>"+h(e.nom)+" <small>"+h(e.dom||"domicile non saisi")+"</small></span><select data-el='"+h(e.id)+"'>"+D.jours.map(function(j){return"<option value='"+j+"'"+(e.j===j?" selected":"")+">"+J[j]+"</option>"}).join("")+"</select></div>"})}
+if(onglet==="chant")[0,1,2].forEach(function(a){o+="<h4>"+(a+1)+(a?"ème":"er")+" trimestre</h4>";[0,1,2].forEach(function(b){o+="<div class='g'><b>Mois "+(b+1)+"</b>"+["Titre du chant","Auteur","Titre de la récitation","Auteur"].map(function(p,c){return inp("chant."+a+b+c,D.chant[a+""+b+c],p)}).join("")+"</div>"})});
+if(onglet==="hon"){o="<datalist id='dl'>"+eleves().map(function(e){return"<option value='"+h(e.nom)+"'>"}).join("")+"</datalist>";[0,1].forEach(function(a){o+="<h4>Trimestre "+(a+1)+"</h4>"+[0,1,2].map(function(i){return inp("hon."+a+i,D.hon[a+""+i],"Élève au rang "+(i+1),"list='dl'")}).join("")})}
+if(onglet==="reg")o="<p>Texte du règlement (un paragraphe par ligne) :</p><textarea data-k='reg2' rows='18'>"+h(D.reg2)+"</textarea>";
+if(onglet==="prog"){D.prog.forEach(function(r,i){o+="<div class='c'><div class='l'>"+inp("p."+i+".r",r.r,"Rubrique")+"<button data-sup='"+i+"'>Supprimer</button></div>"+["Oct-Déc","Janv-Mars","Avr-Juin"].map(function(t,k){return"<div class='g'><b>"+t+"</b>"+inp("p."+i+".a"+k,r["a"+k],"À enseigner","inputmode='numeric'")+inp("p."+i+".e"+k,r["e"+k],"Enseignées","inputmode='numeric'")+"</div>"}).join("")+inp("p."+i+".o",r.o,"Observation")+"</div>"});o+="<button data-a='plus'>Ajouter une rubrique</button>"}
+return o}
+var box=document.createElement("div");box.id="docs";
+function voir(){var y=box.scrollTop;box.innerHTML="<style>#docs{position:fixed;inset:0;z-index:100000;background:#fff;color:#000;overflow:auto;padding:12px;font:14px Arial}#docs input:not([type=checkbox]),#docs textarea,#docs select,#docs button{font:14px Arial;padding:7px;margin:2px;border:1px solid #888;border-radius:6px;max-width:100%;box-sizing:border-box}#docs textarea{width:100%}#docs .l{display:flex;justify-content:space-between;gap:6px;align-items:center;border-bottom:1px solid #ddd}#docs .g{display:flex;flex-wrap:wrap;gap:4px;align-items:center}#docs .c{border:1px solid #bbb;padding:6px;margin-bottom:8px;border-radius:8px}#docs button.on{background:#1a3a2a;color:#fff}</style><button data-a='x'>Fermer</button> <select data-cl>"+classes().map(function(c){return"<option"+(c===cl?" selected":"")+">"+h(c)+"</option>"}).join("")+"</select> <input data-k='ecole' value='"+h(D.ecole)+"' placeholder='Nom de l’école'><div>"+Object.keys(T).map(function(k){return"<button data-o='"+k+"' class='"+(k===onglet?"on":"")+"'>"+T[k][0]+"</button>"}).join("")+"</div><p><button data-a='imp'>Imprimer / PDF rempli</button><button data-a='vierge'>Canevas vierge</button></p>"+saisie();box.scrollTop=y}
+box.addEventListener("input",function(e){var k=e.target.dataset.k;if(!k)return;var v=e.target.value,p=k.split(".");if(p[0]==="p")D.prog[p[1]][p[2]]=v;else if(p[1])D[p[0]][p[1]]=v;else D[k]=v;garder()});
+box.addEventListener("change",function(e){var t=e.target,d=t.dataset;
+if(t.hasAttribute("data-cl")){cl=t.value;init()}else if(d.jour!=null){var j=+d.jour,l=D.jours.filter(function(x){return x!==j});if(t.checked)l.push(j);if(l.length<3||l.length>6){alert("Choisissez de 3 à 6 jours.")}else{D.jours=l.sort();D.force={}}}else if(d.el!=null)D.force[d.el]=+t.value;else return;garder();voir()});
+box.addEventListener("click",function(e){var d=e.target.dataset;
+if(d.o){onglet=d.o}else if(d.sup!=null){if(!confirm("Supprimer cette rubrique ?"))return;D.prog.splice(+d.sup,1)}else if(d.a==="plus")D.prog.push({r:""});else if(d.a==="auto")D.force={};else if(d.a==="x"){box.remove();return}
+else if(d.a==="imp"||d.a==="vierge"){var t=T[onglet];box.remove();oPW("<div class='unepage'>"+(onglet==="reg"?teteApp("RÈGLEMENT INTÉRIEUR DE LA CLASSE"):tete(t[1]))+t[2](d.a==="vierge")+"</div>",t[3]);return}else return;garder();voir()});
+var b=document.createElement("button");b.textContent="📋 Documents de classe";b.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:600;background:#1a3a2a;color:#fff;border:0;border-radius:20px;padding:9px 14px;font:700 13px Arial;display:none";
+b.onclick=function(){cl=cl||classes()[0]||"";init();document.body.appendChild(box);voir()};
+document.body.appendChild(b);
+setInterval(function(){b.style.display=sessionStorage.getItem("gn_sess")?"block":"none"},1000);
+})();
 </script>
 </body>
 </html>
