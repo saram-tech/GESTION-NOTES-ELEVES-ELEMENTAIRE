@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.51.8";
+var APP_VERSION = "2.51.11";
 var APP_BUILD = "26/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -1705,6 +1705,8 @@ function ajuster(o) {
       haut = z.getBoundingClientRect().height;
     }
   }
+  // Canevas vierge avec la place des signatures : réduit la feuille plutôt que de la couper en deux
+  if (haut > page && haut < page * 1.35 && z.querySelector(".sigv")) z.style.zoom = (parseFloat(z.style.zoom) || 1) * page / haut * .98;
 }
 // Nom réel de la fiche en cours : sert au fichier téléchargé et au PDF (le navigateur reprend le titre)
 var NOM_FICHE = "";
@@ -2862,7 +2864,7 @@ function bHdr(h) {
     return x ? esc(x) : "…………………";
   };
   var td = 'style="border:none;height:auto;padding:0 4px;vertical-align:top;';
-  return "<table width=\"100%\" style=\"width:100%;border-collapse:collapse;border:1px dotted #000;border-bottom:none;font-size:8.5pt;line-height:1.2;color:#000\"><tr><td ".concat(td, "width:38%;text-align:left\"><u>").concat(esc(h.mepu || "MEPU-A"), "</u><br><span style=\"white-space:nowrap\">IRE : ").concat(v(h.ire), "</span><br><span style=\"white-space:nowrap\">DPE : ").concat(v((_h$dpe = h.dpe) !== null && _h$dpe !== void 0 ? _h$dpe : h.ire), "</span><br>DSE : ").concat(v(h.dsee), "<br>EP : ").concat(v(h.ep), "<br><b>CLASSE : ").concat(v(h.classe), "</b></td><td ").concat(td, "width:20%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"48\" style=\"width:48px\"></td><td ").concat(td, "width:42%;text-align:center\"><span style=\"white-space:nowrap\">RÉPUBLIQUE DE <img src=\"").concat(LOGO_G, "\" alt=\"Guinée\" height=\"24\" style=\"height:24px;vertical-align:baseline\"></span><br><i>").concat(DV, "</i></td></tr></table>");
+  return "<table width=\"100%\" style=\"width:100%;border-collapse:collapse;border:1px dotted #000;border-bottom:none;font-size:8.5pt;line-height:1.2;color:#000\"><tr><td ".concat(td, "width:38%;text-align:left\"><u>").concat(esc(h.mepu || "MEPU-A"), "</u><br><span style=\"white-space:nowrap\">IRE : ").concat(v(h.ire), "</span><br><span style=\"white-space:nowrap\">DPE : ").concat(v((_h$dpe = h.dpe) !== null && _h$dpe !== void 0 ? _h$dpe : h.ire), "</span><br>DSE : ").concat(v(h.dsee), "<br>EP : ").concat(v(h.ep), "<br><b>CLASSE : ").concat(v(h.vierge ? "" : h.classe), "</b></td><td ").concat(td, "width:20%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"48\" style=\"width:48px\"></td><td ").concat(td, "width:42%;text-align:center\"><span style=\"white-space:nowrap\">RÉPUBLIQUE DE <img src=\"").concat(LOGO_G, "\" alt=\"Guinée\" height=\"24\" style=\"height:24px;vertical-align:baseline\"></span><br><i>").concat(DV, "</i></td></tr></table>");
 }
 function bTit(t, an) {
   return "<div style=\"border:1px dotted #000;border-top:none;text-align:center;padding:0 2px 2px;margin-bottom:4px;font-size:10pt;line-height:1.2;color:#000\"><div>".concat(t, "</div><div>ANNÉE - SCOLAIRE : ").concat(esc(an), "</div>").concat(!/^RÉSULTATS/.test(t) ? "" : '<div style="font-style:italic;text-decoration:underline">Classement par ordre de mérite</div>', "</div>");
@@ -2892,7 +2894,14 @@ function vides(de, a, cols, interl) {
 var nbCan = function nbCan(n, max) {
   return n <= 23 ? 23 : Math.max(n, max);
 };
+// Canevas vierge : nom et signature écrits à la main
+function sigMain(titre) {
+  return "<b>" + titre + "</b><br><br><br><br><br><span style=\"white-space:nowrap\">……………………………………</span>";
+}
 function bSig(h, sg) {
+  if (h.vierge) return "<div class=\"sigv\" style=\"margin-top:18px;break-inside:avoid;page-break-inside:avoid\"><div style=\"text-align:center;font-size:10pt;margin-bottom:12px\">Fait à …………………………, le ……… / ……… / ………………</div><table width=\"100%\" style=\"width:100%;border-collapse:collapse;font-size:10pt\"><tr>" + ["gauche", "centre", "droite"].map(function (p) {
+    return "<td style=\"border:none;width:33%;text-align:center;vertical-align:top\">" + sigMain(canTit(sg[p].titre)) + "</td>";
+  }).join("") + "</tr></table></div>";
   var D = "........................................";
   return "<div style=\"margin-top:16px;break-inside:avoid;page-break-inside:avoid\"><div style=\"text-align:center;font-size:10pt;margin-bottom:18px\">Fait à <span style=\"display:inline-block;min-width:110px;border-bottom:1px dotted #555;text-align:center\">".concat(esc(h.ep || h.lieu) || "&nbsp;", "</span> le <span style=\"display:inline-block;min-width:85px;border-bottom:1px dotted #555;text-align:center\">").concat(h.vierge ? "……/……/………" : toDay(), "</span></div><div style=\"display:flex;justify-content:space-between;text-align:center;font-size:10pt;margin-bottom:36px\">").concat(["gauche", "centre", "droite"].map(function (p) {
     return "<div style=\"flex:1\"><b>".concat(canTit(sg[p].titre), "</b></div>");
@@ -3183,7 +3192,7 @@ function pSynth(_ref20) {
   var g = function g(t, n) {
     return "<th colspan=\"".concat(n, "\">").concat(t, "</th>");
   };
-  oPW("".concat(bHdrS(header), "<div style=\"text-align:center;margin:8px;font-weight:700;font-family:'Times New Roman',serif\">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>").concat(ann ? "FIN D'ANNÉE" : tri.toUpperCase() + " TRIMESTRE", "<br>Année Scolaire : ").concat(esc(header.annee), "</div><table style=\"font-size:8pt\"><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">NIVEAUX</th><th rowspan=\"2\">G P</th>").concat(g("INSCRITS", 3)).concat(g("ONT COMPOSÉ", 3)).concat(g("N'ONT PAS COMPOSÉ", 3)).concat(g("ONT LA MOYENNE", 3)).concat(g("N'ONT PAS LA MOYENNE", 3)).concat(g("POURCENTAGE DES ADMIS(ES)", 2), "<th rowspan=\"2\">OBS.</th></tr><tr>").concat("<th>G</th><th>F</th><th>T</th>".repeat(5), "<th>T</th><th>F</th></tr></thead><tbody>").concat(rows, "<tr style=\"height:30px;font-weight:900\"><td colspan=\"2\">TOTAL</td>").concat(cells(T.gp, T), "</tr></tbody></table><div style=\"text-align:right;margin:16px 40px;font-size:10pt\">Fait à ").concat(esc(header.ep || header.lieu) || "…………", " le ").concat(header.vierge ? "……/……/………" : toDay(), "<br><br><b>Le Directeur</b><br><br><br>M………………………………………</div>"), true);
+  oPW("".concat(bHdrS(header), "<div style=\"text-align:center;margin:8px;font-weight:700;font-family:'Times New Roman',serif\">SYNTHÈSE DES RÉSULTATS DES ÉVALUATIONS<br>").concat(ann ? "FIN D'ANNÉE" : tri.toUpperCase() + " TRIMESTRE", "<br>Année Scolaire : ").concat(esc(header.annee), "</div><table style=\"font-size:8pt\"><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">NIVEAUX</th><th rowspan=\"2\">G P</th>").concat(g("INSCRITS", 3)).concat(g("ONT COMPOSÉ", 3)).concat(g("N'ONT PAS COMPOSÉ", 3)).concat(g("ONT LA MOYENNE", 3)).concat(g("N'ONT PAS LA MOYENNE", 3)).concat(g("POURCENTAGE DES ADMIS(ES)", 2), "<th rowspan=\"2\">OBS.</th></tr><tr>").concat("<th>G</th><th>F</th><th>T</th>".repeat(5), "<th>T</th><th>F</th></tr></thead><tbody>").concat(rows, "<tr style=\"height:30px;font-weight:900\"><td colspan=\"2\">TOTAL</td>").concat(cells(T.gp, T), "</tr></tbody></table><div style=\"text-align:right;margin:16px 40px;font-size:10pt\">Fait à ").concat(esc(header.ep || header.lieu) || "…………", " le ").concat(header.vierge ? "……/……/………" : toDay(), "<br><br>", header.vierge ? sigMain("Le Directeur") : "<b>Le Directeur</b><br><br><br>M………………………………………", "</div>"), true);
 }
 function expXls(ranked, header, tri, mat) {
   var tab = "\t",
@@ -3268,6 +3277,15 @@ var mCl = function mCl(cl) {
     matieres: getMD(cl)
   };
 };
+// Classes toujours affichées par ordre alphabétique (2 avant 10)
+function trierCl(l) {
+  return l.slice().sort(function (a, b) {
+    return a.localeCompare(b, "fr", {
+      numeric: true,
+      sensitivity: "base"
+    });
+  });
+}
 function bDef() {
   var dc = ["1ère Année A", "2ème Année A", "3ème Année A"];
   var cd = {};
@@ -3650,7 +3668,7 @@ function ExportDlg(_ref32) {
     onImporter = _ref32.onImporter,
     mdp = _ref32.mdp,
     onClose = _ref32.onClose;
-  var noms = Object.keys(classes);
+  var noms = trierCl(Object.keys(classes));
   var _useState7 = useState(noms),
     _useState8 = _slicedToArray(_useState7, 2),
     cls = _useState8[0],
@@ -4085,7 +4103,7 @@ var lst = function lst(el, nb, vierge) {
 var SAUT = '<div style="break-after:page"></div>';
 function couv(h, titre) {
   var _h$dpe3;
-  return "<div style=\"text-align:center;line-height:2;height:175mm\"><b>RÉPUBLIQUE DE GUINÉE</b><br><i>".concat(DV, "</i><br><img src=\"").concat(LOGO_A, "\" style=\"height:70px\"><br>MINISTÈRE DE L'ÉDUCATION NATIONALE, DE L'ALPHABÉTISATION, DE L'ENSEIGNEMENT TECHNIQUE ET DE LA FORMATION PROFESSIONNELLE<br>INSPECTION RÉGIONALE DE L'ÉDUCATION DE ").concat(sec(h.ire), "<br>DIRECTION PRÉFECTORALE DE L'ÉDUCATION DE ").concat(sec((_h$dpe3 = h.dpe) !== null && _h$dpe3 !== void 0 ? _h$dpe3 : h.ire), "<br>DÉLÉGATION SCOLAIRE DE L'ENSEIGNEMENT ÉLÉMENTAIRE DE ").concat(sec(h.dsee), "<h1 style=\"margin:18px\">").concat(titre, "</h1><b>CLASSE : ").concat(esc(nivDe(h.classe)), "</b><br>ÉCOLE ÉLÉMENTAIRE DE : ").concat(sec(h.ep), "<br>ANNÉE SCOLAIRE ").concat(esc(h.annee), "</div>");
+  return "<div style=\"text-align:center;line-height:2;height:175mm\"><b>RÉPUBLIQUE DE GUINÉE</b><br><i>".concat(DV, "</i><br><img src=\"").concat(LOGO_A, "\" style=\"height:70px\"><br>MINISTÈRE DE L'ÉDUCATION NATIONALE, DE L'ALPHABÉTISATION, DE L'ENSEIGNEMENT TECHNIQUE ET DE LA FORMATION PROFESSIONNELLE<br>INSPECTION RÉGIONALE DE L'ÉDUCATION DE ").concat(sec(h.ire), "<br>DIRECTION PRÉFECTORALE DE L'ÉDUCATION DE ").concat(sec((_h$dpe3 = h.dpe) !== null && _h$dpe3 !== void 0 ? _h$dpe3 : h.ire), "<br>DÉLÉGATION SCOLAIRE DE L'ENSEIGNEMENT ÉLÉMENTAIRE DE ").concat(sec(h.dsee), "<h1 style=\"margin:18px\">").concat(titre, "</h1><b>CLASSE : ").concat((h.vierge ? "…………………" : esc(nivDe(h.classe))), "</b><br>ÉCOLE ÉLÉMENTAIRE DE : ").concat(sec(h.ep), "<br>ANNÉE SCOLAIRE ").concat(esc(h.annee), "</div>");
 }
 // Jours du registre : clé = jour JavaScript (1 = lundi … 0 = dimanche)
 var ORDRE = [1, 2, 3, 4, 5, 6, 0],
@@ -4144,7 +4162,7 @@ function pRegistre(_ref39) {
         return "<th style=\"padding:1px\">".concat(j, "<br>").concat(d, "</th>");
       }).join(""), "</tr></thead><tbody>").concat(l.slice(de, de + par).map(function (e, i) {
         return "<tr><td>".concat(de + i + 1, "</td><td>").concat(esc(e === null || e === void 0 ? void 0 : e.matricule), "</td><td style=\"white-space:nowrap;min-width:").concat(vierge ? 230 : 150, "px\">").concat(nomC(e), "</td>").concat(vide, "</tr>");
-      }).join(""), "</tbody></table>").concat(der ? "<div style=\"font-size:12pt;line-height:1.35;margin-top:4px\"><div style=\"display:grid;grid-template-columns:1fr 1fr 1fr;text-align:left\"><span>Présences possibles du mois : …………</span><span style=\"text-align:center\">Absences du mois : …………</span><span>Présences effectives : …………</span></div>Taux de fréquentation total : …………<div style=\"margin-top:18px;display:flex;justify-content:space-between;align-items:flex-start;text-align:center;break-inside:avoid;page-break-inside:avoid\"><div><b>Le/La Chargé(e) de classe</b><br><br>".concat(esc((_sigs$droite = sigs.droite) === null || _sigs$droite === void 0 ? void 0 : _sigs$droite.nom) || DOTS, "</div><span>Fait à ").concat(esc(h.ep || h.lieu) || DOTS, ", le ……/……/202…</span><div><b>Le DIRECTEUR</b><br><br>").concat(esc((_sigs$centre = sigs.centre) === null || _sigs$centre === void 0 ? void 0 : _sigs$centre.nom) || DOTS, "</div></div></div>") : "", "</div>");
+      }).join(""), "</tbody></table>").concat(der ? "<div style=\"font-size:12pt;line-height:1.35;margin-top:4px\"><div style=\"display:grid;grid-template-columns:1fr 1fr 1fr;text-align:left\"><span>Présences possibles du mois : …………</span><span style=\"text-align:center\">Absences du mois : …………</span><span>Présences effectives : …………</span></div>Taux de fréquentation total : …………<div style=\"margin-top:18px;display:flex;justify-content:space-between;align-items:flex-start;text-align:center;break-inside:avoid;page-break-inside:avoid\"><div>".concat(h.vierge ? sigMain("Le/La Chargé(e) de classe") : "<b>Le/La Chargé(e) de classe</b><br><br>" + (esc((_sigs$droite = sigs.droite) === null || _sigs$droite === void 0 ? void 0 : _sigs$droite.nom) || DOTS), "</div><span>Fait à ").concat(esc(h.ep || h.lieu) || DOTS, ", le ……/……/202…</span><div>").concat(h.vierge ? sigMain("Le DIRECTEUR") : "<b>Le DIRECTEUR</b><br><br>" + (esc((_sigs$centre = sigs.centre) === null || _sigs$centre === void 0 ? void 0 : _sigs$centre.nom) || DOTS), "</div></div></div>") : "", "</div>");
     }).join(SAUT);
   });
   // lignes resserrées : le mois, ses totaux et les signatures restent sur la même page
@@ -4162,7 +4180,7 @@ function pListe(_ref42) {
       return "<td>".concat(esc(k === "naiss" ? (p[k] || "").split("-").reverse().join("/") : p[k]), "</td>");
     }).join(""), "</tr>");
   }).join("");
-  oPW("<table width=\"100%\" style=\"width:100%;border-collapse:collapse;font-size:9pt;line-height:1.3\"><tr><td style=\"border:none;width:34%\">MENA<br>IRE/DPE : ".concat(sec(h.ire), "<br>DSEE : ").concat(sec(h.dsee), "<br>EP : ").concat(sec(h.ep), "<br>NIVEAU : ").concat(esc(nivDe(h.classe)), "</td><td style=\"border:none;width:32%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"56\" style=\"width:56px\"></td><td style=\"border:none;width:34%;text-align:center\"><b>RÉPUBLIQUE DE GUINÉE</b><br>").concat(DV, "</td></tr></table><h3 style=\"text-align:center\">LISTE NOMINATIVE — ANNÉE SCOLAIRE ").concat(esc(h.annee), "</h3><table style=\"font-size:9pt\"><colgroup><col style=\"width:3%\"><col style=\"width:11%\"><col style=\"width:17%\"><col style=\"width:4%\"><col style=\"width:8%\"><col style=\"width:8%\"><col style=\"width:17%\"><col style=\"width:15%\"><col style=\"width:8%\"><col style=\"width:9%\"></colgroup><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">Matricule</th><th rowspan=\"2\">Élève</th><th rowspan=\"2\">Sexe</th><th colspan=\"2\">Date et lieu de<br>naissance</th><th colspan=\"2\">Filiation</th><th colspan=\"2\">Tuteur/Tutrice</th></tr><tr><th>Date</th><th>Lieu</th><th>Père</th><th>Mère</th><th>Domicile</th><th>Téléphone</th></tr></thead><tbody>").concat(rows, "</tbody></table>"), true);
+  oPW("<table width=\"100%\" style=\"width:100%;border-collapse:collapse;font-size:9pt;line-height:1.3\"><tr><td style=\"border:none;width:34%\">MENA<br>IRE/DPE : ".concat(sec(h.ire), "<br>DSEE : ").concat(sec(h.dsee), "<br>EP : ").concat(sec(h.ep), "<br>NIVEAU : ").concat((h.vierge ? "…………………" : esc(nivDe(h.classe))), "</td><td style=\"border:none;width:32%;text-align:center\"><img src=\"").concat(LOGO_A, "\" width=\"56\" style=\"width:56px\"></td><td style=\"border:none;width:34%;text-align:center\"><b>RÉPUBLIQUE DE GUINÉE</b><br>").concat(DV, "</td></tr></table><h3 style=\"text-align:center\">LISTE NOMINATIVE — ANNÉE SCOLAIRE ").concat(esc(h.annee), "</h3><table style=\"font-size:9pt\"><colgroup><col style=\"width:3%\"><col style=\"width:11%\"><col style=\"width:17%\"><col style=\"width:4%\"><col style=\"width:8%\"><col style=\"width:8%\"><col style=\"width:17%\"><col style=\"width:15%\"><col style=\"width:8%\"><col style=\"width:9%\"></colgroup><thead><tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">Matricule</th><th rowspan=\"2\">Élève</th><th rowspan=\"2\">Sexe</th><th colspan=\"2\">Date et lieu de<br>naissance</th><th colspan=\"2\">Filiation</th><th colspan=\"2\">Tuteur/Tutrice</th></tr><tr><th>Date</th><th>Lieu</th><th>Père</th><th>Mère</th><th>Domicile</th><th>Téléphone</th></tr></thead><tbody>").concat(rows, "</tbody></table>"), true);
 }
 var DISC = [["LECTURE", "Lecture"], ["DICTÉE et QUEST", "Dictée et Questions"], ["RÉDACTION", "Rédaction"], ["GÉOGRAPHIE", "Géographie"], ["ÉCRITURE", "Écriture"], ["HISTOIRE", "Histoire"], ["CALCUL", "Calcul"], ["SCIENCES", "Sciences"], ["R.CHANT", "Récitation et Chant"], ["ECM", "Éducation Civique et Morale"], ["DESSIN", "Dessin"]];
 function pCahier(_ref43) {
@@ -4212,7 +4230,7 @@ function pCahier(_ref43) {
     _loop(i);
   }
   // dernière page pleine : lignes un peu resserrées pour que les signatures restent sous le tableau
-  oPW('<style>.cadre table.fin tr:not(.lg)>td:not([style*="border"]){height:1.1em!important;line-height:1.05;padding-top:0!important;padding-bottom:0!important;}</style>' + couv(h, "CAHIER DES COMPOSITIONS") + SAUT + pages.join(SAUT) + "<div style=\"display:flex;justify-content:space-between;margin-top:14px;break-inside:avoid;page-break-inside:avoid\"><b>Le/La Chargé(e) de Classe</b><b style=\"text-align:center\">Le DIRECTEUR<br><br><br>".concat(esc(sigs.centre.nom), "</b></div>"), true);
+  oPW('<style>.cadre table.fin tr:not(.lg)>td:not([style*="border"]){height:1.1em!important;line-height:1.05;padding-top:0!important;padding-bottom:0!important;}</style>' + couv(h, "CAHIER DES COMPOSITIONS") + SAUT + pages.join(SAUT) + "<div style=\"display:flex;justify-content:space-between;margin-top:14px;break-inside:avoid;page-break-inside:avoid\">".concat(h.vierge ? "<div>" + sigMain("Le/La Chargé(e) de Classe") + "</div><div style=\"text-align:center\">" + sigMain("Le DIRECTEUR") + "</div>" : "<b>Le/La Chargé(e) de Classe</b><b style=\"text-align:center\">Le DIRECTEUR<br><br><br>" + esc(sigs.centre.nom) + "</b>", "</div>"), true);
 }
 // ═══ TABLEAU DES ÂGES ET DE SCOLARITÉS ═══
 // Âge atteint au 31 décembre de la rentrée ; années à l'école = niveau de la classe + redoublements
@@ -4301,7 +4319,7 @@ function pAges(_ref48) {
     sigs = _ref48.sigs,
     eleves = _ref48.eleves,
     opts = _ref48.opts;
-  oPW("".concat(bHdr(h)).concat(bTit("TABLEAU DES ÂGES ET DE SCOLARITÉS", h.annee)).concat(tableAges(h, eleves, opts.vierge), "<table width=\"100%\" style=\"width:100%;border-collapse:collapse;margin-top:24px\"><tr><td style=\"border:none;text-align:center\"><b>Chargé(e) de classe</b><br><br><br>").concat(esc((_sigs$droite2 = sigs.droite) === null || _sigs$droite2 === void 0 ? void 0 : _sigs$droite2.nom) || DOTS, "</td><td style=\"border:none;text-align:center\"><b>Directeur</b><br><br><br>").concat(esc((_sigs$centre2 = sigs.centre) === null || _sigs$centre2 === void 0 ? void 0 : _sigs$centre2.nom) || DOTS, "</td></tr></table>"));
+  oPW("".concat(bHdr(h)).concat(bTit("TABLEAU DES ÂGES ET DE SCOLARITÉS", h.annee)).concat(tableAges(h, eleves, opts.vierge), "<table width=\"100%\" style=\"width:100%;border-collapse:collapse;margin-top:24px\"><tr><td style=\"border:none;text-align:center\">").concat(h.vierge ? sigMain("Chargé(e) de classe") : "<b>Chargé(e) de classe</b><br><br><br>" + (esc((_sigs$droite2 = sigs.droite) === null || _sigs$droite2 === void 0 ? void 0 : _sigs$droite2.nom) || DOTS), "</td><td style=\"border:none;text-align:center\">").concat(h.vierge ? sigMain("Directeur") : "<b>Directeur</b><br><br><br>" + (esc((_sigs$centre2 = sigs.centre) === null || _sigs$centre2 === void 0 ? void 0 : _sigs$centre2.nom) || DOTS), "</td></tr></table>"));
 }
 function AgesTab(_ref49) {
   var header = _ref49.header,
@@ -7804,7 +7822,7 @@ function PDlg(_ref106) {
     setOccupe = _useState86[1];
   var go = function go(f) {
     SORTIE = f ? [] : null;
-    var noms = synth ? [header.classe] : cible === "*" ? Object.keys(classes) : [cible];
+    var noms = synth ? [header.classe] : cible === "*" ? trierCl(Object.keys(classes)) : [cible];
     var tout = [];
     try {
       noms.forEach(function (cl) {
@@ -7967,7 +7985,7 @@ function PDlg(_ref106) {
     })
   }, synth && /*#__PURE__*/React.createElement("option", {
     value: ""
-  }, "Toute l'école"), Object.keys(classes).map(function (c) {
+  }, "Toute l'école"), trierCl(Object.keys(classes)).map(function (c) {
     return /*#__PURE__*/React.createElement("option", {
       key: c
     }, c);
@@ -8980,7 +8998,7 @@ function ClsDlg(_ref115) {
       maxHeight: 240,
       overflowY: "auto"
     }
-  }, availableClasses.map(function (cl) {
+  }, trierCl(availableClasses).map(function (cl) {
     return /*#__PURE__*/React.createElement("div", {
       key: cl,
       style: {
@@ -12517,7 +12535,7 @@ function App() {
       gap: 8,
       marginTop: 10
     }
-  }, accueil === "classe" ? appState.availableClasses.map(function (c) {
+  }, accueil === "classe" ? trierCl(appState.availableClasses).map(function (c) {
     return /*#__PURE__*/React.createElement("button", {
       key: c,
       className: "ab",
@@ -12591,7 +12609,7 @@ function App() {
     }
   }), showCM && /*#__PURE__*/React.createElement(ClsDlg, {
     mdp: creds.admin.password,
-    availableClasses: appState.availableClasses,
+    availableClasses: trierCl(appState.availableClasses),
     onAdd: addCl,
     onDelete: delCl,
     onClose: function onClose() {
@@ -12667,7 +12685,7 @@ function App() {
       cursor: "pointer",
       maxWidth: 160
     }
-  }, appState.availableClasses.map(function (cl) {
+  }, trierCl(appState.availableClasses).map(function (cl) {
     return /*#__PURE__*/React.createElement("option", {
       key: cl,
       value: cl,
@@ -13319,7 +13337,7 @@ var S,cl,onglet="bal",D;
 var h=function(v){return String(v==null?"":v).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 function lire(){try{S=JSON.parse(localStorage.getItem("gn_docs"))||{}}catch(e){S={}}}
 function garder(){try{localStorage.setItem("gn_docs",JSON.stringify(S))}catch(e){alert("Enregistrement impossible : mémoire pleine.")}}
-function classes(){var d=lLoc()||{};return d.availableClasses||Object.keys(d.classesData||{})}
+function classes(){var d=lLoc()||{};return trierCl(d.availableClasses||Object.keys(d.classesData||{}))}
 function eleves(){var d=lLoc()||{},p=lPriv();return(((d.classesData||{})[cl]||{}).eleves||[]).filter(function(e){return((e.prenom||"")+(e.nom||"")).trim()}).map(function(e){var x=p[cl+"#"+e.id]||{};return{id:e.id,nom:((e.prenom||"")+" "+(e.nom||"")).trim(),dom:String(x.dom||e.dom||"").trim()}})}
 function init(){lire();D=S[cl]=S[cl]||{};D.jours=D.jours||[0,1,2,4,5];D.force=D.force||{};D.chant=D.chant||{};D.hon=D.hon||{};D.reg2=D.reg2==null?REG:D.reg2;D.prog=D.prog||RUB.map(function(r){return{r:r}});D.ecole=D.ecole||""}
 // Répartition : élèves groupés par domicile, puis effectifs égaux (écart de 1 au plus)
@@ -13335,7 +13353,7 @@ function tableChant(v){var o="<table><thead><tr><th rowspan='2'>MOIS</th><th col
 ["1er","2ème","3ème"].forEach(function(t,a){o+="<tr><th colspan='5'>"+t+" TRIMESTRE</th></tr>";["1er","2ème","3ème"].forEach(function(m,b){o+="<tr><td style='height:28px'>"+m+"</td>"+[0,1,2,3].map(function(c){return"<td>"+(v?"":h(D.chant[a+""+b+c]))+"</td>"}).join("")+"</tr>"})});return o+"</tbody></table>"}
 function tableHon(v){return"<div style='display:flex;gap:18px'>"+["1er","2ème"].map(function(t,a){return"<table style='flex:1;font-size:12pt'><tbody>"+["1er","2ème","3ème"].map(function(r,i){return"<tr>"+(i?"":"<th rowspan='3' style='width:18%;font-size:16pt'><div style='writing-mode:vertical-rl;transform:rotate(180deg);margin:auto'>"+t+" - TRIMESTRE</div></th>")+"<th style='width:14%'>"+r+"</th><td style='text-align:center'><div style='height:170px;display:flex;align-items:flex-end;justify-content:center'>"+h(v?"":D.hon[a+""+i])+"</div></td></tr>"}).join("")+"</tbody></table>"}).join("")+"</div>"}
 function tableReg(v){var L=v?["PRÉAMBULE"].concat(Array(18).join("…|").split("|").slice(0,18).map(function(){return"……………………………………………………………………………………"})):D.reg2.split("\n").filter(function(x){return x.trim()});
-return"<div style='font-size:10.5pt;line-height:1.25'>"+L.map(function(x){var c=/^(PRÉAMBULE|Articles)$/.test(x.trim());return"<div style='margin-top:1px"+(c?";text-align:center;font-weight:700":"")+"'>"+h(x).replace(/^(Article\s*\d+\s*:)/,"<b>$1</b>")+"</div>"}).join("")+"<p style='text-align:center'>Horè - Sèrè, le …… / …… / 2026</p><div style='display:flex;justify-content:space-around;text-align:center'><div><b>Chargé de cours</b><br><br><br>"+(v?"……………………":"M. Ousmane SOW")+"</div><div><b>Directeur</b><br><br><br>"+(v?"……………………":"M. Ousmane SOW")+"</div></div></div>"}
+return"<div style='font-size:10.5pt;line-height:1.25'>"+L.map(function(x){var c=/^(PRÉAMBULE|Articles)$/.test(x.trim());return"<div style='margin-top:1px"+(c?";text-align:center;font-weight:700":"")+"'>"+h(x).replace(/^(Article\s*\d+\s*:)/,"<b>$1</b>")+"</div>"}).join("")+""+(v?"<p style='text-align:center;margin-top:24px'>Fait à …………………………, le ……… / ……… / ………………</p><table width='100%' style='width:100%;border-collapse:collapse'><tr><td style='border:none;text-align:center'>"+sigMain("Chargé(e) de cours")+"</td><td style='border:none;text-align:center'>"+sigMain("Directeur")+"</td></tr></table></div>":"<p style='text-align:center'>Horè - Sèrè, le …… / …… / 2026</p><div style='display:flex;justify-content:space-around;text-align:center'><div><b>Chargé de cours</b><br><br><br>M. Ousmane SOW</div><div><b>Directeur</b><br><br><br>M. Ousmane SOW</div></div></div>")}
 function pct(a,e){a=parseFloat(a);e=parseFloat(e);return a>0&&e>=0?String(Math.round(e/a*1000)/10).replace(".",","):""}
 function tableProg(v){var o="<table style='font-size:9pt'><thead><tr><th rowspan='2' style='width:3%'>N°</th><th rowspan='2' style='width:16%'>Rubrique</th><th colspan='3'>OCTOBRE - DÉCEMBRE</th><th colspan='3'>JANVIER - MARS</th><th colspan='3'>AVRIL - JUIN</th><th rowspan='2' style='width:6%'>Obs.</th></tr><tr>"+Array(4).join("<th style='width:7%'>À<br>enseigner</th><th style='width:8%'>Enseignées</th><th style='width:10%'>%</th>")+"</tr></thead><tbody>";
 D.prog.forEach(function(r,i){o+="<tr style='height:36px'><td style='height:36px'>"+(i+1)+"</td><td>"+h(r.r)+"</td>"+[0,1,2].map(function(t){var a=v?"":r["a"+t],e=v?"":r["e"+t];return"<td>"+h(a)+"</td><td>"+h(e)+"</td><td>"+pct(a,e)+"</td>"}).join("")+"<td>"+(v?"":h(r.o))+"</td></tr>"});return o+"</tbody></table>"}
