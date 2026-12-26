@@ -512,7 +512,7 @@ var SK = "gn_v10";
 
 // ═══ VERSION DE L'APPLICATION ═══
 // Pour publier une mise à jour : changer APP_VERSION (ex. 1.1.0 → 1.2.0). Les appareils la détectent seuls.
-var APP_VERSION = "2.51.11";
+var APP_VERSION = "2.53.0";
 var APP_BUILD = "26/12/2026";
 var VER_CHECK_MS = 5 * 60 * 1000;
 function vGt(a, b) {
@@ -1480,13 +1480,27 @@ function lLoc() {
     return null;
   }
 }
+var derniereAlerte = 0;
+function alerteStockage() {
+  if (Date.now() - derniereAlerte < 60000) return;
+  derniereAlerte = Date.now();
+  setTimeout(function () {
+    alert("⚠️ Enregistrement impossible sur ce téléphone (mémoire pleine ou stockage bloqué).\nLibérez de la place et téléchargez une sauvegarde avant de fermer l'application.");
+  }, 0);
+}
 function sLoc(d) {
   try {
     localStorage.setItem(SK, JSON.stringify(d));
-  } catch (e) {}
+  } catch (e) {
+    alerteStockage();
+  }
 }
 
 // ═══ CALCULS ═══
+// 4,999999999999999 doit valoir 5 : on arrondit à 6 décimales avant tout classement ou seuil
+function arr(v) {
+  return v === null ? null : Math.round(v * 1e6) / 1e6;
+}
 function cEl(e, mat) {
   var c = _objectSpread(_objectSpread({}, e), {}, {
     c: {}
@@ -1503,7 +1517,7 @@ function cEl(e, mat) {
     }, 0);
     c.c[t] = {
       total: v.length ? tot : null,
-      moy: v.length ? tot / mat.length : null
+      moy: v.length ? arr(tot / mat.length) : null
     };
   });
   var ms = TR.map(function (t) {
@@ -1514,8 +1528,8 @@ function cEl(e, mat) {
   var tm = ms.reduce(function (a, b) {
     return a + b;
   }, 0);
-  c.c.totalMoy = ms.length ? tm : null;
-  c.c.moyAnn = ms.length ? tm / ms.length : null;
+  c.c.totalMoy = ms.length ? arr(tm) : null;
+  c.c.moyAnn = ms.length ? arr(tm / ms.length) : null;
   return c;
 }
 function rankEl(eleves, mat, tri) {
@@ -3576,7 +3590,26 @@ function Cfm(_ref30) {
 }
 
 // ═══ EXPORTER TOUS LES DOCUMENTS / IMPORTER UNE SAUVEGARDE ═══
-var PAR_CLASSE = ["liste", "ages", "registre", "cahier", "saisie", "resultats", "annuelle", "notesmat", "matieres"];
+function docsSauvegardes(cls) {
+  var r = {};
+  try {
+    var d = JSON.parse(localStorage.getItem("gn_docs")) || {};
+    cls.forEach(function (c) {
+      if (d[c]) r[c] = d[c];
+    });
+  } catch (e) {}
+  return r;
+}
+function restaurerDocs(docs) {
+  if (!docs) return;
+  try {
+    var d = JSON.parse(localStorage.getItem("gn_docs")) || {};
+    localStorage.setItem("gn_docs", JSON.stringify(Object.assign(d, docs)));
+  } catch (e) {
+    alerteStockage();
+  }
+}
+var PAR_CLASSE = ["d_bal", "d_chant", "d_hon", "d_reg", "d_prog", "liste", "ages", "registre", "cahier", "saisie", "resultats", "annuelle", "notesmat", "matieres"];
 function fiche(type, _ref31) {
   var header = _ref31.header,
     sigs = _ref31.sigs,
@@ -3594,7 +3627,7 @@ function fiche(type, _ref31) {
   SORTIE = [];
   NOM_FICHE = nomFiche(type, tri, type.startsWith("synth") ? "CP1 à CM2" : header.classe, header.annee);
   try {
-    if (type === "saisie") pSaisie({
+    if (type.startsWith("d_")) DOCS.produire(type.slice(2), header, false);else if (type === "saisie") pSaisie({
       header: header,
       sigs: sigs,
       ranked: ranked,
@@ -3854,6 +3887,7 @@ function ExportDlg(_ref32) {
               });
               fichiers.push(["Importable/sauvegarde ".concat(an, ".json"), new Blob([JSON.stringify({
                 app: "saram-ecole",
+                docs: docsSauvegardes(cls),
                 format: 1,
                 date: toDay(),
                 classes: Object.fromEntries(cls.map(function (c) {
@@ -4054,6 +4088,7 @@ function ExportDlg(_ref32) {
     mdp: mdp,
     onOk: function onOk() {
       onImporter(imp.classes);
+      restaurerDocs(imp.docs);
       setImp(null);
       setEtat("✅ Sauvegarde restaurée.");
     },
@@ -4753,6 +4788,74 @@ function Groupe(_ref57) {
     } : undefined
   }, children));
 }
+// Aide affichée à côté de chaque import : formats acceptés et modèle de tableau
+function ModeleImport(props) {
+  var h = React.createElement,
+    notes = props.type === "notes",
+    liste = props.type === "liste",
+    cols = liste ? ["N°", "Matricule", "Prénoms", "Nom", "Sexe", "Date de naissance", "Lieu", "Père", "Mère", "Téléphone"] : notes ? ["Prénoms", "Nom"].concat(props.matieres || []) : ["Matricule", "Prénoms", "Nom"],
+    ex = liste ? ["1", "AB123456789", "Aminata", "DIALLO", "F", "12/03/2018", "Mamou", "…", "…", "…"] : notes ? ["Aminata", "DIALLO"].concat((props.matieres || []).map(function () {
+      return "7,5";
+    })) : ["AB123456789", "Aminata", "DIALLO"],
+    c = {
+      border: "1px solid #888",
+      padding: "2px 6px",
+      whiteSpace: "nowrap"
+    },
+    ligne = function ligne(t, v) {
+      return h("tr", null, v.map(function (x, i) {
+        return h(t, {
+          key: i,
+          style: c
+        }, x);
+      }));
+    },
+    p = function p(titre, texte) {
+      return h("div", {
+        style: {
+          marginTop: 4
+        }
+      }, h("b", null, titre), " ", texte);
+    };
+  return h("details", {
+    style: {
+      width: "100%",
+      maxWidth: "min(560px, calc(100vw - 60px))",
+      boxSizing: "border-box",
+      whiteSpace: "normal",
+      fontSize: 12,
+      color: "#1a1208",
+      background: "#fff8dc",
+      border: "1px solid #d8c36a",
+      borderRadius: 6,
+      padding: "6px 8px",
+      textAlign: "left"
+    }
+  }, h("summary", {
+    style: {
+      cursor: "pointer",
+      fontWeight: 700
+    }
+  }, "ℹ️ Modèle et formats acceptés"), p("Tous les fichiers ne sont pas acceptés.", ""), p("✅ Acceptés :", "Excel (.xlsx), Word (.docx), .csv, .txt" + (notes ? ", .html" : "") + "."), p("❌ Refusés :", "PDF, anciens Word (.doc) et Excel (.xls) : enregistrez-les en .docx ou .xlsx. Une image se lit avec le bouton 📷."), p("Modèle :", "une ligne de titres, puis un élève par ligne."), h("div", {
+    style: {
+      overflowX: "auto",
+      marginTop: 4,
+      background: "#fff"
+    }
+  }, h("table", {
+    style: {
+      borderCollapse: "collapse"
+    }
+  }, h("thead", null, ligne("th", cols)), h("tbody", null, ligne("td", ex)))), liste ? p("Obligatoire :", "Prénoms et Nom (ou une seule colonne « Prénoms et Nom »). Les autres colonnes sont facultatives. Date : JJ/MM/AAAA.") : notes ? p("Important :", "les titres doivent reprendre les noms des matières. Si une seule matière est choisie, le titre « Note » convient aussi.") : p("Matricule :", "2 lettres majuscules puis 9 chiffres."), p("📷 Photo :", "tableau imprimé, net, bien à plat, avec la ligne des titres visible. L’écriture à la main est souvent mal lue : vérifiez toujours avant de valider."), h("a", {
+    href: "data:text/csv;charset=utf-8," + encodeURIComponent("\ufeff" + cols.join(";") + "\r\n"),
+    download: "Modele " + (liste ? "liste eleves" : notes ? "notes" : "matricules") + ".csv",
+    style: {
+      display: "inline-block",
+      marginTop: 6,
+      fontWeight: 700
+    }
+  }, "⬇️ Télécharger le modèle vide (.csv)"));
+}
 function ImportMat(_ref58) {
   var eleves = _ref58.eleves,
     uEl = _ref58.uEl,
@@ -4897,7 +5000,7 @@ function ImportMat(_ref58) {
     style: {
       marginBottom: 8
     }
-  }, /*#__PURE__*/React.createElement("label", {
+  }, /*#__PURE__*/React.createElement(ModeleImport, {type: "mat"}), /*#__PURE__*/React.createElement("label", {
     className: "ab",
     style: {
       background: "#3a5a8a",
@@ -6613,7 +6716,7 @@ function ImportListe(_ref82) {
       gap: 6,
       flexWrap: "wrap"
     }
-  }, /*#__PURE__*/React.createElement("label", {
+  }, /*#__PURE__*/React.createElement(ModeleImport, {type: "liste"}), /*#__PURE__*/React.createElement("label", {
     className: "ab",
     style: b
   }, "📥 Importer une liste d'élèves", /*#__PURE__*/React.createElement("input", {
@@ -10180,7 +10283,7 @@ function PhotoNotes(_ref120) {
     return /*#__PURE__*/React.createElement("option", {
       key: m
     }, m);
-  })), /*#__PURE__*/React.createElement("button", {
+  })), /*#__PURE__*/React.createElement(ModeleImport, {type: "notes", matieres: cols}), /*#__PURE__*/React.createElement("button", {
     className: "ab",
     style: b,
     disabled: lecture,
@@ -13352,8 +13455,11 @@ function champ(o,k,v){return v?"":"<span>"+h(o[k])+"</span>"}
 function tableChant(v){var o="<table><thead><tr><th rowspan='2'>MOIS</th><th colspan='2'>CHANT</th><th colspan='2'>RÉCITATION</th></tr><tr><th>TITRE</th><th>AUTEUR</th><th>TITRE</th><th>AUTEUR</th></tr></thead><tbody>";
 ["1er","2ème","3ème"].forEach(function(t,a){o+="<tr><th colspan='5'>"+t+" TRIMESTRE</th></tr>";["1er","2ème","3ème"].forEach(function(m,b){o+="<tr><td style='height:28px'>"+m+"</td>"+[0,1,2,3].map(function(c){return"<td>"+(v?"":h(D.chant[a+""+b+c]))+"</td>"}).join("")+"</tr>"})});return o+"</tbody></table>"}
 function tableHon(v){return"<div style='display:flex;gap:18px'>"+["1er","2ème"].map(function(t,a){return"<table style='flex:1;font-size:12pt'><tbody>"+["1er","2ème","3ème"].map(function(r,i){return"<tr>"+(i?"":"<th rowspan='3' style='width:18%;font-size:16pt'><div style='writing-mode:vertical-rl;transform:rotate(180deg);margin:auto'>"+t+" - TRIMESTRE</div></th>")+"<th style='width:14%'>"+r+"</th><td style='text-align:center'><div style='height:170px;display:flex;align-items:flex-end;justify-content:center'>"+h(v?"":D.hon[a+""+i])+"</div></td></tr>"}).join("")+"</tbody></table>"}).join("")+"</div>"}
+var AN=new Date().getFullYear();
+// Valeur saisie pour cette classe, sinon celle de l'application, sinon l'ancien texte
+function champReg(k){if(D[k]!==undefined)return D[k]||"………………";if(k==="lieu")return"Horè - Sèrè";var d=lLoc()||{},g=((d.classesData||{})[cl]||{}).sigs||{},n=(g[k==="charge"?"droite":"centre"]||{}).nom;return n||"M. Ousmane SOW"}
 function tableReg(v){var L=v?["PRÉAMBULE"].concat(Array(18).join("…|").split("|").slice(0,18).map(function(){return"……………………………………………………………………………………"})):D.reg2.split("\n").filter(function(x){return x.trim()});
-return"<div style='font-size:10.5pt;line-height:1.25'>"+L.map(function(x){var c=/^(PRÉAMBULE|Articles)$/.test(x.trim());return"<div style='margin-top:1px"+(c?";text-align:center;font-weight:700":"")+"'>"+h(x).replace(/^(Article\s*\d+\s*:)/,"<b>$1</b>")+"</div>"}).join("")+""+(v?"<p style='text-align:center;margin-top:24px'>Fait à …………………………, le ……… / ……… / ………………</p><table width='100%' style='width:100%;border-collapse:collapse'><tr><td style='border:none;text-align:center'>"+sigMain("Chargé(e) de cours")+"</td><td style='border:none;text-align:center'>"+sigMain("Directeur")+"</td></tr></table></div>":"<p style='text-align:center'>Horè - Sèrè, le …… / …… / 2026</p><div style='display:flex;justify-content:space-around;text-align:center'><div><b>Chargé de cours</b><br><br><br>M. Ousmane SOW</div><div><b>Directeur</b><br><br><br>M. Ousmane SOW</div></div></div>")}
+return"<div style='font-size:10.5pt;line-height:1.25'>"+L.map(function(x){var c=/^(PRÉAMBULE|Articles)$/.test(x.trim());return"<div style='margin-top:1px"+(c?";text-align:center;font-weight:700":"")+"'>"+h(x).replace(/^(Article\s*\d+\s*:)/,"<b>$1</b>")+"</div>"}).join("")+""+(v?"<p style='text-align:center;margin-top:24px'>Fait à …………………………, le ……… / ……… / ………………</p><table width='100%' style='width:100%;border-collapse:collapse'><tr><td style='border:none;text-align:center'>"+sigMain("Chargé(e) de cours")+"</td><td style='border:none;text-align:center'>"+sigMain("Directeur")+"</td></tr></table></div>":"<p style='text-align:center'>"+h(champReg("lieu"))+", le …… / …… / "+AN+"</p><div style='display:flex;justify-content:space-around;text-align:center'><div><b>Chargé de cours</b><br><br><br>"+h(champReg("charge"))+"</div><div><b>Directeur</b><br><br><br>"+h(champReg("dir"))+"</div></div></div>")}
 function pct(a,e){a=parseFloat(a);e=parseFloat(e);return a>0&&e>=0?String(Math.round(e/a*1000)/10).replace(".",","):""}
 function tableProg(v){var o="<table style='font-size:9pt'><thead><tr><th rowspan='2' style='width:3%'>N°</th><th rowspan='2' style='width:16%'>Rubrique</th><th colspan='3'>OCTOBRE - DÉCEMBRE</th><th colspan='3'>JANVIER - MARS</th><th colspan='3'>AVRIL - JUIN</th><th rowspan='2' style='width:6%'>Obs.</th></tr><tr>"+Array(4).join("<th style='width:7%'>À<br>enseigner</th><th style='width:8%'>Enseignées</th><th style='width:10%'>%</th>")+"</tr></thead><tbody>";
 D.prog.forEach(function(r,i){o+="<tr style='height:36px'><td style='height:36px'>"+(i+1)+"</td><td>"+h(r.r)+"</td>"+[0,1,2].map(function(t){var a=v?"":r["a"+t],e=v?"":r["e"+t];return"<td>"+h(a)+"</td><td>"+h(e)+"</td><td>"+pct(a,e)+"</td>"}).join("")+"<td>"+(v?"":h(r.o))+"</td></tr>"});return o+"</tbody></table>"}
@@ -13364,7 +13470,7 @@ if(onglet==="bal"){o="<p>Jours de balayage (3 à 6) : "+J.map(function(j,i){retu
 repartir().forEach(function(e){o+="<div class='l'><span>"+h(e.nom)+" <small>"+h(e.dom||"domicile non saisi")+"</small></span><select data-el='"+h(e.id)+"'>"+D.jours.map(function(j){return"<option value='"+j+"'"+(e.j===j?" selected":"")+">"+J[j]+"</option>"}).join("")+"</select></div>"})}
 if(onglet==="chant")[0,1,2].forEach(function(a){o+="<h4>"+(a+1)+(a?"ème":"er")+" trimestre</h4>";[0,1,2].forEach(function(b){o+="<div class='g'><b>Mois "+(b+1)+"</b>"+["Titre du chant","Auteur","Titre de la récitation","Auteur"].map(function(p,c){return inp("chant."+a+b+c,D.chant[a+""+b+c],p)}).join("")+"</div>"})});
 if(onglet==="hon"){o="<datalist id='dl'>"+eleves().map(function(e){return"<option value='"+h(e.nom)+"'>"}).join("")+"</datalist>";[0,1].forEach(function(a){o+="<h4>Trimestre "+(a+1)+"</h4>"+[0,1,2].map(function(i){return inp("hon."+a+i,D.hon[a+""+i],"Élève au rang "+(i+1),"list='dl'")}).join("")})}
-if(onglet==="reg")o="<p>Texte du règlement (un paragraphe par ligne) :</p><textarea data-k='reg2' rows='18'>"+h(D.reg2)+"</textarea>";
+if(onglet==="reg")o="<p>Lieu et signataires :</p>"+[["lieu","Lieu"],["charge","Chargé de cours"],["dir","Directeur"]].map(function(f){var x=champReg(f[0]);return"<label style='display:block'>"+f[1]+" "+inp(f[0],x==="………………"?"":x,f[1])+"</label>"}).join("")+"<p>Texte du règlement (un paragraphe par ligne) :</p><textarea data-k='reg2' rows='18'>"+h(D.reg2)+"</textarea>";
 if(onglet==="prog"){o="<p>Remplissez le tableau : le % se calcule seul. Glissez vers la droite pour voir les autres mois.</p><div class='cv'><table><thead><tr><th rowspan='2'>Rubrique</th><th colspan='3'>Octobre - Décembre</th><th colspan='3'>Janvier - Mars</th><th colspan='3'>Avril - Juin</th><th rowspan='2'>Obs.</th><th rowspan='2'></th></tr><tr>"+Array(4).join("<th>À enseigner</th><th>Enseignées</th><th class='pc'>%</th>")+"</tr></thead><tbody>";
 D.prog.forEach(function(r,i){o+="<tr><td class='rb'>"+inp("p."+i+".r",r.r,"Rubrique","aria-label='Rubrique "+(i+1)+"'")+"</td>"+["Oct-Déc","Janv-Mars","Avr-Juin"].map(function(t,k){var n=h(r.r)+" "+t;return"<td>"+inp("p."+i+".a"+k,r["a"+k],"","inputmode='numeric' aria-label='"+n+" à enseigner'")+"</td><td>"+inp("p."+i+".e"+k,r["e"+k],"","inputmode='numeric' aria-label='"+n+" enseignées'")+"</td><td class='pc' data-pct='"+i+"."+k+"'>"+pct(r["a"+k],r["e"+k])+"</td>"}).join("")+"<td class='ob'>"+inp("p."+i+".o",r.o,"","aria-label='Observation "+h(r.r)+"'")+"</td><td><button data-sup='"+i+"' aria-label='Supprimer "+h(r.r)+"'>✕</button></td></tr>"});o+="</tbody></table></div><button data-a='plus'>Ajouter une rubrique</button>"}
 return o}
@@ -13380,7 +13486,7 @@ else return;garder();voir()});
 // Utilisé par la fenêtre « Imprimer / Exporter »
 window.DOCS={
 ouvrir:function(o,c){onglet=o;cl=c;init();document.body.appendChild(box);voir()},
-produire:function(o,H,v){cl=H.classe;init();var t=T[o],E=Object.assign({},H);E.annee=E.annee||"2026 - 2027";if(!v)E.ep=E.ep||D.ecole;
+produire:function(o,H,v){cl=H.classe;init();var t=T[o],E=Object.assign({},H);E.annee=E.annee||"2026 - 2027";AN=parseInt(E.annee,10)||AN;if(!v)E.ep=E.ep||D.ecole;
 oPW("<div class='unepage'>"+bHdr(E)+bTit(o==="reg"?"RÈGLEMENT INTÉRIEUR DE LA CLASSE":t[1],E.annee)+t[2](v)+"</div>",t[3])}
 };
 })();
