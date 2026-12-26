@@ -1,5 +1,5 @@
 // Saram École GN : fonctionnement hors connexion
-// Version 2.54.6 : à publier avec index.html
+// Version 2.56.0 : à publier avec index.html
 const CACHE = "gn-notes-1"; // même nom que dans index.html (mise à jour de l'application)
 const PAGE = new URL("./index.html", self.location).href;
 
